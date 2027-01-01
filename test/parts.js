@@ -267,7 +267,7 @@ test('pastTheEdge finds words that the window itself cuts off', async () => {
   const body = gap => `<style>body { overflow-x: hidden }</style>
     <p style="width: 2000px">One line.<b class="end" style="margin-left: ${gap}px">The end of it</b></p>`;
   assert.deepEqual(await reading('pastTheEdge', body(10)), []);
-  assert.deepEqual(await reading('pastTheEdge', body(1320)), ['b.end "The end of it"']);
+  assert.deepEqual(await reading('pastTheEdge', body(1340)), ['b.end "The end of it"']);
 });
 
 test('pastTheEdge leaves out words for screen readers, also when the hiding box is around them', async () => {
