@@ -42,7 +42,7 @@ stand in a deploy script.
 
 ## Run it
 
-With Node 20 or newer. So far it has been tested on Windows 11 only. The browsers take about 0.9 GB.
+With Node 20 or newer, on Windows, macOS or Linux. The browsers take about 0.9 GB.
 
 ```
 npm install

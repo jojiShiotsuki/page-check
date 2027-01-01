@@ -255,7 +255,13 @@ test('a page that sends the visitor on is not taken for a pass, also when a scri
   server.answers['/later.html'] = (request, response) => {
     response.writeHead(200, { 'content-type': 'text/html' }).end(sendOn);
   };
-  for (const page of ['/moved.html', '/later.html']) {
+  // This one leaves as soon as the tool scrolls, so always in the middle of a reading.
+  const sendOnScroll = `<!doctype html><body style="height: 5000px">
+    <script>addEventListener('scroll', () => { location.href = '/good.html'; }, { once: true })</script>`;
+  server.answers['/while-reading.html'] = (request, response) => {
+    response.writeHead(200, { 'content-type': 'text/html' }).end(sendOnScroll);
+  };
+  for (const page of ['/moved.html', '/later.html', '/while-reading.html']) {
     const { exitCode, text } = await commandLine('moved', '--small', server.address + page);
     assert.match(text, /SENT ON to http\S+\/good\.html\. This report is about that page/);
     assert.equal(exitCode, 2);
