@@ -7,6 +7,7 @@ const os = require('os');
 const path = require('path');
 const { check } = require('../lib/check');
 const { folderName, onlyNew } = require('../lib/before');
+const { report } = require('../lib/report');
 const { serve, sendFile } = require('./server');
 
 // What the verdict on bad.html has to hold: FAIL or LOOK, the title, and a piece of its details.
@@ -129,7 +130,14 @@ test('every visit in all three engines comes to its end', () => {
   for (const { name, failed, gaps } of [...Object.values(bad.runs), ...Object.values(good.runs)]) {
     assert.deepEqual({ name, failed, gaps }, { name, failed: undefined, gaps: [] });
   }
-  assert.equal(good.verdict.sizes, 21);
+});
+
+test('every size that was asked for was opened', () => {
+  const widths = run => [run.size, ...Object.values(run.sizes).map(x => x.size)].map(size => size.width);
+  for (const run of Object.values(good.runs).filter(x => x.sizes)) {
+    assert.deepEqual(widths(run), [run.asked.width, ...Object.keys(run.sizes).map(size => parseInt(size))]);
+  }
+  assert.match(report(good), /Window sizes: 14 in Chrome's engine, 4 in Safari's engine, 3 in Firefox's engine\./);
 });
 
 test('the pictures are made', () => {
