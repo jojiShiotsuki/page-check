@@ -18,9 +18,21 @@ function sendFile(name, response, status = 200, headers = {}) {
   response.end(exists ? fs.readFileSync(file) : 'There is no such page.');
 }
 
+// The faults of bad.html that a file alone cannot have.
+const ANSWERS = {
+  '/bad.html': (request, response) => sendFile('bad.html', response, 200, { 'x-robots-tag': 'noindex' }),
+  '/dropped.js': request => request.socket.destroy(),
+  // Sent in pieces, so nothing in the answer says how long it is.
+  '/heavy.png': (request, response) => {
+    response.writeHead(200, { 'content-type': 'image/png' });
+    response.write(fs.readFileSync(path.join(PAGES, 'pic.png')));
+    response.end(Buffer.alloc(400 * 1024));
+  },
+};
+
 async function serve(port) {
   const forms = [];
-  const answers = {};
+  const answers = { ...ANSWERS };
   const server = http.createServer((request, response) => {
     if (request.method === 'POST') forms.push(request.url);
     const { pathname } = new URL(request.url, 'http://localhost');
@@ -29,7 +41,8 @@ async function serve(port) {
     else sendFile(pathname, response);
   });
   await new Promise(done => server.listen(port, '127.0.0.1', done));
-  return { address: `http://127.0.0.1:${server.address().port}`, forms, answers, close: () => server.close() };
+  const close = () => { server.close(); server.closeAllConnections(); };
+  return { address: `http://127.0.0.1:${server.address().port}`, forms, answers, close };
 }
 
 if (require.main === module) {

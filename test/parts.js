@@ -4,7 +4,8 @@ const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 const { PHONE, COMPUTER, ask, visit } = require('../lib/visit');
 const { tryMenus } = require('../lib/keyboard');
-const { serve } = require('./server');
+const { readPage } = require('../lib/readings');
+const { serve, sendFile } = require('./server');
 
 let server, browser;
 
@@ -18,15 +19,17 @@ after(async () => {
   server.close();
 });
 
-// Opens a page with this body and returns what the work with it gives.
-async function onPage(body, window, work) {
+function serveBody(body) {
   server.answers['/part.html'] = (request, response) => {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     response.end(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">${body}`);
   };
-  const run = await visit('part', browser, server.address + '/part.html', window, async (page, x) => {
-    x.result = await work(page);
-  });
+  return server.address + '/part.html';
+}
+
+// Opens a page with this body and returns what the work with it gives.
+async function onPage(body, window, work) {
+  const run = await visit('part', browser, serveBody(body), window, async (page, x) => { x.result = await work(page); });
   assert.equal(run.failed, undefined);
   return run.result;
 }
@@ -162,6 +165,16 @@ test('contactGap does not take facebook.com for a place to book', async () => {
   const link = address => `<p><a href="${address}">Our page</a></p>`;
   assert.equal((await reading('contactGap', link('https://www.facebook.com/page'), PHONE)).ways, 0);
   assert.equal((await reading('contactGap', link('/request-a-quote'), PHONE)).ways, 1);
+});
+
+test('a page without an icon tag has the icon that browsers ask for by themselves', async () => {
+  const hasIcon = async () => {
+    const plan = { name: 'part', window: COMPUTER, reads: ['head'], sizes: [] };
+    return (await readPage(browser, serveBody('<p>Words</p>'), '', plan)).head.hasIcon;
+  };
+  assert.equal(await hasIcon(), false);
+  server.answers['/favicon.ico'] = (request, response) => sendFile('pic.png', response);
+  assert.equal(await hasIcon(), true);
 });
 
 test('a menu that covers its own button is closed with its cross', async () => {

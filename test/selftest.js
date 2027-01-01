@@ -12,11 +12,13 @@ const { serve, sendFile } = require('./server');
 // What the verdict on bad.html has to hold: FAIL or LOOK, the title, and a piece of its details.
 const PLANTED = [
   ['fail', 'Script errors on the page', 'planted script error'],
-  ['fail', 'Files of this site that do not load', 'missing.jpg'],
+  ['fail', 'Files of this site that do not load', '404 image'],
+  ['fail', 'Files of this site that do not load', 'no answer for script'],
   ['fail', 'The page scrolls sideways', 'div.wide'],
   ['fail', 'The page scrolls sideways', '[320x568 by 10px]'],
   ['fail', 'At 200% zoom the page scrolls sideways', 'div.zoomed'],
   ['fail', 'Pictures that do not show', 'missing.jpg'],
+  ['fail', 'Pictures that do not show', 'elsewhere.jpg'],
   ['fail', 'Pictures with no alt text at all', 'pic.svg'],
   ['fail', 'Pictures stretched or squashed', 'pic.png'],
   ['fail', 'Buttons or controls under 44px on a phone', 'Tiny button'],
@@ -46,6 +48,7 @@ const PLANTED = [
   ['look', 'Words cut off by their own box', 'div.cut'],
   ['look', 'With the text alone doubled the page scrolls sideways', 'div.wide'],
   ['look', 'Alt text that is a file name', 'IMG_2041.jpg'],
+  ['look', 'Heavy pictures: over 200 KB, or 300 for the heaviest', 'heavy.png (401 KB)'],
   ['look', 'Stand-alone text links under 44px on a phone', 'Low text link'],
   ['look', 'Phone screens in a row with no way to get in touch'],
   ['look', 'Heading levels that skip a step', 'h1 to h4'],
@@ -57,16 +60,23 @@ const PLANTED = [
   ['look', 'Keyboard stops you cannot see', 'button.buy'],
   ['look', 'Texts that only show under a mouse, or never', 'button.buy "Only under a mouse"'],
   ['look', 'No search description'],
-  ['look', 'Hidden from Google (noindex)'],
+  ['look', 'Hidden from Google (noindex)', 'robots tag: noindex'],
+  ['look', 'Hidden from Google (noindex)', 'X-Robots-Tag header: noindex'],
   ['look', 'No sharing picture'],
   ['look', 'No browser tab icon'],
 ];
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'page-check-test-'));
-let server, bad, good;
+let server, bad, good, stalled;
 
 before(async () => {
   server = await serve(0);
+  // This one mostly waits, so it runs beside the others.
+  server.answers['/never.png'] = () => {};
+  server.answers['/stalled.html'] = (request, response) => {
+    response.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><h1>Words</h1><img src="/never.png" alt="">');
+  };
+  stalled = commandLine('stalled', '--small', server.address + '/stalled.html');
   bad = await check(server.address + '/bad.html', path.join(folder, 'bad'), true);
   good = await check(server.address + '/good.html', path.join(folder, 'good'), true);
 });
@@ -145,6 +155,16 @@ test('exit code: 1 with a FAIL, 0 without one, 2 when the page or a part of it c
   };
   assert.equal(await exitCode(server.address + '/phones-only.html'), 2);
   assert.equal(await exitCode('http://127.0.0.1:1'), 2);
+  // An error page is a fault, however well it is made.
+  server.answers['/error.html'] = (request, response) => sendFile('good.html', response, 404);
+  assert.equal(await exitCode(server.address + '/error.html'), 1);
+});
+
+test('one file that never comes does not cost the check', async () => {
+  const { exitCode, text } = await stalled;
+  assert.match(text, /Files that had not come after 15 seconds.*\n.*never\.png/);
+  assert.match(text, /No page title/);
+  assert.equal(exitCode, 1);
 });
 
 test('a page that sends the visitor on is not taken for a pass, also when a script does it later', async () => {

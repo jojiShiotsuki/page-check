@@ -82,6 +82,8 @@
   <img src="/missing.jpg" width="200" height="100" alt="gone">
   <img src="/pic.svg" width="100" height="60">
   <img class="squashed" src="/pic.png" alt="IMG_2041.jpg">
+  <img src="/heavy.png" width="160" alt="A picture of 400 KB">
+  <img src="http://127.0.0.1:9/elsewhere.jpg" alt="">
 
   <form>
     <input name="phone" placeholder="Phone" style="font-size: 13px">
@@ -93,6 +95,7 @@
   <p><button class="no-ring pulse" type="button">No ring, but it pulses</button></p>
   <p><button id="trap" type="button">Keeps the focus</button></p>
 </main>
+<script src="/dropped.js"></script>
 <script>
   const [more, panel, trap] = ['more', 'panel', 'trap'].map(id => document.getElementById(id));
   more.onclick = () => {
