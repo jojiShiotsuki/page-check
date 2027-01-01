@@ -122,7 +122,7 @@ const ADMITTED = [
   'Forms: nothing was sent',
   'Contrast that could not be measured: footer > p',
   'Keyboard stops that were not judged, such as those inside an embed (2)',
-  'At other widths: clicks (tested at 390, 1024, 1440 px), contrast (tested at 390, 1440 px) and targets',
+  'At other widths: clicks (tested at 390, 1024, 1440 px), contrast (390, 1440 px), targets for a thumb (390 px)',
   'Always by hand',
   'A real iPhone',
 ];

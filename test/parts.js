@@ -116,6 +116,14 @@ test('clicks waits for a footer that lies under the page until the page ends', a
   assert.deepEqual(buried.covered, ['a "Contact" is covered by main']);
 });
 
+test('clicks waits until a chat button no longer lies over a link', async () => {
+  const body = top => `<body style="height: 3000px"><a href="/" style="position: absolute; top: ${top}px">Link</a>
+    <button style="position: fixed; left: 0; bottom: 0; width: 200px; height: 200px">Chat</button>`;
+  assert.deepEqual((await reading('clicks', body(800))).covered, []);
+  // At the end of the page there is nothing left to scroll.
+  assert.deepEqual((await reading('clicks', body(2950))).covered, ['a "Link" is covered by button']);
+});
+
 test('clicks tries a button that touches the top of the window', async () => {
   const body = '<body style="margin: 0"><header><button style="display: block">Menu</button></header>';
   assert.equal((await reading('clicks', body)).tested, 1);
