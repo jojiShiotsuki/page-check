@@ -53,6 +53,7 @@ const PLANTED = [
   ['look', 'Fields that open the wrong phone keyboard', 'phone'],
   ['look', 'Fields whose label only a screen reader gets', 'input#search'],
   ['look', 'Words over a picture or a fade that may be hard to read', 'Pale words over a picture'],
+  ['look', 'Words over a picture or a fade that may be hard to read', 'White words that are see-through'],
   ['look', 'Keyboard stops you cannot see', 'button.buy'],
   ['look', 'Texts that only show under a mouse, or never', 'button.buy "Only under a mouse"'],
   ['look', 'No search description'],
@@ -125,6 +126,12 @@ test('the pictures are made', () => {
   const names = bad.sheets.map(file => path.basename(file));
   assert.deepEqual(names, ['phone.jpg', 'computer.jpg', 'safari-phone.jpg', 'sizes.jpg']);
   for (const file of bad.sheets) assert.ok(fs.statSync(file).size > 5000, `${file} is empty`);
+});
+
+test('a picture shows no more of the page than a visitor sees', () => {
+  // The circle on good.html ends 60px beside the window. In a JPEG the width stands 7 bytes after the mark FF C0.
+  const picture = fs.readFileSync(good.runs.computer.shot);
+  assert.equal(picture.readUInt16BE(picture.indexOf(Buffer.from([0xff, 0xc0])) + 7), 1440);
 });
 
 test('exit code: 1 with a FAIL, 0 without one, 2 when the page or a part of it could not be tested', async () => {
