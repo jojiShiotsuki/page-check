@@ -120,6 +120,19 @@ test('exit code: 1 with a FAIL, 0 without one, 2 when the page or a part of it c
   assert.equal(await exitCode('http://127.0.0.1:1'), 2);
 });
 
+test('a page that sends the visitor on is not taken for a pass, also when a script does it later', async () => {
+  const sendOn = '<!doctype html><script>setTimeout(() => { location.href = "/good.html"; }, 1200)</script>';
+  server.answers['/moved.html'] = (request, response) => response.writeHead(302, { location: '/good.html' }).end();
+  server.answers['/later.html'] = (request, response) => {
+    response.writeHead(200, { 'content-type': 'text/html' }).end(sendOn);
+  };
+  for (const page of ['/moved.html', '/later.html']) {
+    const { exitCode, text } = await commandLine('moved', '--small', server.address + page);
+    assert.match(text, /SENT ON to http\S+\/good\.html\. This report is about that page/);
+    assert.equal(exitCode, 2);
+  }
+});
+
 test('--before: an unchanged page has nothing new, even when the second run is the small one', async () => {
   await commandLine('before', '--before', server.address + '/bad.html');
   const { exitCode, text } = await commandLine('before', '--small', server.address + '/bad.html');

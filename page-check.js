@@ -49,6 +49,7 @@ async function checkPage(address, { small, before, out }) {
   const { fail, look } = result.verdict;
   const broken = Object.values(result.runs).find(run => run.failed);
   if (before) {
+    if (result.sentTo) throw new Error(`nothing was kept, because it leads to another page: ${result.sentTo}`);
     if (broken) throw new Error(`nothing was kept, because a visit failed (${broken.name}: ${broken.failed})`);
     remember(folder, result.verdict);
     console.log(`Kept as the state before the change: ${fail.length} FAIL, ${look.length} LOOK.  ${address}`);
@@ -57,6 +58,8 @@ async function checkPage(address, { small, before, out }) {
   const old = recall(folder);
   const verdict = old ? onlyNew(result.verdict, old) : result.verdict;
   console.log(report({ ...result, verdict }) + '\n');
+  // Then the page that was asked for has not been seen, whatever the other one is like.
+  if (result.sentTo) return 2;
   if (verdict.fail.length) return 1;
   // Checks that did not run are no pass, so a visit that failed must not let a deploy script go on.
   return broken ? 2 : 0;
