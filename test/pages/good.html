@@ -2,6 +2,7 @@
 <!-- Nothing on this page may be reported. Some of it is here to fool a hasty check:
      - the body has class names of a cookie notice, and a chat button lies over the page
      - a circle sticks out of the window on computers, where the body hides it
+     - sizes are set in rem, with the root at 62.5%, so that 1rem is 10px
      - one link is higher than the window, and the footer lies under the page until the page ends
      - links lie in closed answers and in the next slide of a slider
      - some words fade in when they are scrolled to, also with motion switched off
@@ -17,7 +18,8 @@
 <link rel="icon" href="data:,">
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; overflow-x: hidden; font: 17px/1.6 Georgia, serif; color: #222; background: #fff; }
+  html { font-size: 62.5%; }
+  body { margin: 0; overflow-x: hidden; font: 1.7rem/1.6 Georgia, serif; color: #222; background: #fff; }
   :focus-visible { outline: 3px solid #c2410c; outline-offset: 3px; }
   header, footer { background: #17324d; color: #fff; padding: 16px 24px; }
   footer { position: fixed; inset: auto 0 0; height: 420px; }
@@ -50,6 +52,7 @@
   @media (min-width: 1300px) { .circle { display: block; } }
   .night { padding: 30px; background: linear-gradient(#111, #222); color: #fff; }
   .night p { opacity: .9; }
+  @media (min-width: 900px) { .night { width: 56rem; } }
   .cookie-banner { position: fixed; z-index: 2; inset: auto 0 0; height: 300px; padding: 20px; border-top: 2px solid #222; background: #fff; }
   .chat { position: fixed; z-index: 2; right: 12px; bottom: 12px; width: 56px; height: 56px; padding: 0; border-radius: 50%; background: #17324d; color: #fff; }
 </style>

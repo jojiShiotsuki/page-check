@@ -46,7 +46,7 @@ const PLANTED = [
   ['fail', 'No page title'],
   ['fail', 'The page does not name its language'],
   ['look', 'Words cut off by their own box', 'div.cut'],
-  ['look', 'With the text alone doubled the page scrolls sideways', 'div.wide'],
+  ['look', 'With the text alone doubled the page scrolls sideways', 'p.long'],
   ['look', 'Alt text that is a file name', 'IMG_2041.jpg'],
   ['look', 'Heavy pictures: over 200 KB, or 300 for the heaviest', 'heavy.png (401 KB)'],
   ['look', 'Stand-alone text links under 44px on a phone', 'Low text link'],
