@@ -5,6 +5,7 @@
      - one link is higher than the window
      - links lie in closed answers and in the next slide of a slider
      - some words fade in when they are scrolled to, also with motion switched off
+     - "need information" is no note to self, CSS makes TODO out of a Spanish word, and # leads back to the top
      - the focus shows as a line under a link and beside a hidden tick box, and a date field has four Tab stops -->
 <html lang="en">
 <head>
@@ -27,6 +28,7 @@
   img { display: block; width: 100%; max-width: 640px; height: auto; aspect-ratio: 16/9; object-fit: cover; }
   label { display: block; margin-top: 14px; }
   input, textarea { display: block; width: 100%; max-width: 420px; min-height: 48px; padding: 10px; border: 1px solid #555; font-size: 17px; }
+  .caps { text-transform: uppercase; }
   .tick { display: flex; align-items: center; gap: 10px; min-height: 48px; }
   .tick input { position: absolute; width: 1px; min-height: 0; height: 1px; opacity: 0; outline: none; }
   .tick span { width: 26px; height: 26px; border: 2px solid #222; }
@@ -59,7 +61,7 @@
 <div class="circle"></div>
 <main>
   <h1>Decks built to last</h1>
-  <p>We build decks in and around Springfield.</p>
+  <p>We build decks in and around Springfield. If you need information about a price, write to us.</p>
   <p><a class="button" href="/other.html">Get a quote</a> <a class="button line" href="/other.html">See all decks</a></p>
   <h2 id="work">Recent decks we built</h2>
   <img src="/pic.svg" alt="A finished deck with a railing" width="640" height="360">
@@ -84,12 +86,15 @@
   </form>
   <p><a class="tall" href="/other.html">One link as high as the window</a></p>
   <p class="fade">We answer on the same day.</p>
+  <p lang="es"><a class="button caps" href="/other.html">Ver todo</a></p>
   <iframe src="/other.html" title="Opening hours"></iframe>
   <opening-hours></opening-hours>
 </main>
 <footer>
   <p>Clean Decks, Springfield</p>
-  <a href="tel:+12025550123">202 555 0123</a> <a href="mailto:hello@example.com">hello@example.com</a>
+  <a href="tel:+12025550123">202 555 0123</a> <a href="tel:+12025550123;ext=45">Extension 45</a>
+  <a href="mailto:hello@example.com">hello@example.com</a> <a href="mailto:?subject=A%20page%20for%20you">Share by email</a>
+  <a href="https://example.com/">A supplier</a> <a href="#">Back to top</a>
 </footer>
 <div class="cookie-banner">We use cookies. <button class="close-it" onclick="this.parentElement.remove()">Close</button></div>
 <button class="chat">Chat</button>

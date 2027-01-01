@@ -116,6 +116,40 @@ test('linksOnScreen does not count links in a menu that is closed by its height'
   assert.equal(await reading('linksOnScreen', menu('none')), 2);
 });
 
+test('wording reads the words as they were typed, not as CSS draws them', async () => {
+  const body = '<p>If you need information, call us.</p><p style="text-transform: uppercase">Ver todo</p>';
+  assert.deepEqual((await reading('wording', body)).unfinished, []);
+  assert.deepEqual((await reading('wording', '<p>Price: TODO</p>')).unfinished, ['TODO or TBD: "...Price: TODO..."']);
+});
+
+test('links knows the ways to write a phone number and an email', async () => {
+  const fine = ['tel:311', 'tel:(202)%20555-0123', 'tel:+12025550123;ext=45', 'tel:202.555.0123,45',
+    'mailto:hello@example.com?subject=Hi', 'mailto:?subject=A%20page%20for%20you&body=Look'];
+  const wrong = ['tel:call-us', 'tel:', 'mailto:hello', 'mailto:?cc=hello'];
+  const body = [...fine, ...wrong].map(address => `<p><a href="${address}">Link</a></p>`).join('');
+  assert.deepEqual((await reading('links', body)).wrong, wrong.map(address => `a "Link" ${address}`));
+});
+
+test('links lets # stand for the top of the page when the link says so', async () => {
+  const body = '<p><a href="#">Back to top</a> <a href="#" class="scroll-top">^</a> <a href="#">Desktop</a></p>';
+  assert.deepEqual((await reading('links', body)).dead, ['a "Desktop" goes to "#"']);
+});
+
+test('links follows a <base> tag, and keeps apart what is not opened', async () => {
+  const body = `<base href="/sub/"><p><a href="page.html">Own</a> <a href="/delete?id=1">Delete</a>
+    <a href="https://example.com/">Elsewhere</a></p>`;
+  const { own, risky, elsewhere } = await reading('links', body);
+  assert.deepEqual([own, risky, elsewhere], [
+    [server.address + '/sub/page.html'], [server.address + '/delete?id=1'], ['https://example.com/'],
+  ]);
+});
+
+test('contactGap does not take facebook.com for a place to book', async () => {
+  const link = address => `<p><a href="${address}">Our page</a></p>`;
+  assert.equal((await reading('contactGap', link('https://www.facebook.com/page'), PHONE)).ways, 0);
+  assert.equal((await reading('contactGap', link('/request-a-quote'), PHONE)).ways, 1);
+});
+
 test('a menu that covers its own button is closed with its cross', async () => {
   const body = `<header><button onclick="menu.hidden = false">Menu</button></header>
     <nav id="menu" hidden style="position: fixed; inset: 0; background: #fff">
