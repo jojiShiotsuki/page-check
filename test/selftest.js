@@ -115,13 +115,13 @@ const CHANGED = [
 // What the report on good.html has to admit.
 const ADMITTED = [
   'The cookie notice (of an unknown kind) was closed first',
-  'Clicks on what was not on show, as in a closed menu or the next slide (phone: 7, ',
+  'Clicks on what never came on show: in a closed menu, in the next slide, below 60,000px (phone: 7, ',
   'The inside of embeds and web components: iframe "Opening hours", opening-hours',
   'Links to other sites were not opened (1)',
   'Forms: nothing was sent',
   'Contrast that could not be measured: footer > p',
   'Keyboard: 2 stops were not judged',
-  'At other widths: clicks (tested at 390, 1024, 1440 px), contrast (390, 1440 px) and targets for a thumb (390 px)',
+  'At other widths: clicks (tested at 390, 1024, 1440 px), contrast (tested at 390, 1440 px) and targets for a thumb (te',
   'Always by hand',
   'A real iPhone',
 ];
