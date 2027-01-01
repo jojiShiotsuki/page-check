@@ -80,6 +80,41 @@ test('sideways names what sticks out, also when it is a long word in a paragraph
   assert.equal((await reading('sideways', `<body dir="rtl">${WIDE}`)).widest, 'div.wide');
 });
 
+test('clicks leaves out what is closed, scrolled away or beside the window, and counts it', async () => {
+  const shut = 'overflow: hidden; max-height: 0';
+  const slide = '<a href="/" style="flex: 0 0 200px; height: 48px">Slide</a>';
+  const body = `<p><a href="/">Free</a></p>
+    <details><summary>Question</summary><a href="/">In closed details</a></details>
+    <div style="${shut}"><a href="/">In a panel without height</a></div>
+    <div style="display: grid; grid-template-rows: 0fr"><div style="overflow: hidden"><a href="/">In a closed row</a></div></div>
+    <div style="display: flex; width: 300px; overflow-x: auto">${slide.repeat(4)}</div>
+    <a href="/" style="position: absolute; left: 3000px">Beside the window</a><p>Words below</p>`;
+  const { tested, covered, unreached, notOnShow } = await reading('clicks', body);
+  // On show are the free link, the question and one slide and a half.
+  assert.deepEqual({ tested, covered, unreached, notOnShow }, { tested: 4, covered: [], unreached: [], notOnShow: 6 });
+});
+
+test('clicks waits for a footer that lies under the page until the page ends', async () => {
+  const body = `<style>body { margin: 0 } main { position: relative; z-index: 1; height: 2000px; margin-bottom: 200px; background: #fff }
+    footer { position: fixed; bottom: 0; height: 200px; width: 100% }</style>
+    <main>Page</main><footer><a href="/">Contact</a></footer>`;
+  assert.deepEqual(await reading('clicks', body), { tested: 1, covered: [], unreached: [], notOnShow: 0 });
+  // Here it never comes out.
+  const buried = await reading('clicks', body.replace('margin-bottom: 200px', ''));
+  assert.deepEqual(buried.covered, ['a "Contact" is covered by main']);
+});
+
+test('clicks tries a button that touches the top of the window', async () => {
+  const body = '<body style="margin: 0"><header><button style="display: block">Menu</button></header>';
+  assert.equal((await reading('clicks', body)).tested, 1);
+});
+
+test('linksOnScreen does not count links in a menu that is closed by its height', async () => {
+  const menu = height => `<nav style="overflow: hidden; max-height: ${height}"><a href="/">One</a> <a href="/">Two</a></nav>`;
+  assert.equal(await reading('linksOnScreen', menu('0')), 0);
+  assert.equal(await reading('linksOnScreen', menu('none')), 2);
+});
+
 test('pastTheEdge finds words that the window itself cuts off', async () => {
   const body = '<style>body { overflow-x: hidden }</style><p style="width: 2000px">One line. <b class="end">The end of it</b></p>';
   const cut = `${body.replace('One line.', '<span style="display: inline-block; width: 1400px">One line.</span>')}`;

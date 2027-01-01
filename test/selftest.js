@@ -21,6 +21,7 @@ const PLANTED = [
   ['fail', 'Pictures stretched or squashed', 'pic.png'],
   ['fail', 'Buttons or controls under 44px on a phone', 'Tiny button'],
   ['fail', 'Links or buttons that do not get the click', 'Covered link here'],
+  ['fail', 'Links or buttons that do not get the click', '"Covered on a tablet" is covered by div.lid  [1024x768]'],
   ['fail', 'Unfinished words on the page', 'lorem ipsum'],
   ['fail', 'Unfinished words on the page', 'NEED INFO'],
   ['fail', 'Unfinished words on the page', '{{first_name}}'],
