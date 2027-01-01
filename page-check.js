@@ -11,7 +11,7 @@ const { report } = require('./lib/report');
 const USAGE = `
   node page-check.js https://example.com            the whole check; more than one address is fine
   node page-check.js --small https://example.com    the quick one, after a small change
-  node page-check.js --before https://example.com   before a change: for three days, later runs list what is new or worse
+  node page-check.js --before https://example.com   before a change: for three days, later runs list what got worse
   node page-check.js --out folder https://...       where the pictures go; without it, the temp folder of the system
 
   Exit code: 0 without a FAIL, 1 with one, 2 when a page or a part of it could not be tested. The run with --before ends
@@ -82,8 +82,8 @@ async function main() {
       worst = Math.max(worst, await checkPage(address, options));
     } catch (error) {
       const needsBrowsers = error.message.includes("Executable doesn't exist");
-      const reason = needsBrowsers ? 'a browser is missing. Run: npx playwright install' : error.message.split('\n')[0];
-      console.error(`COULD NOT TEST ${address}: ${reason}`);
+      const install = 'a browser is missing. Run: npx playwright install --only-shell';
+      console.error(`COULD NOT TEST ${address}: ${needsBrowsers ? install : error.message.split('\n')[0]}`);
       worst = 2;
     }
   }

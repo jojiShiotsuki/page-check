@@ -29,7 +29,9 @@ function serveBody(body) {
 
 // Opens a page with this body and returns what the work with it gives.
 async function onPage(body, window, work) {
-  const run = await visit('part', browser, serveBody(body), window, async (page, x) => { x.result = await work(page); });
+  const run = await visit('part', browser, serveBody(body), window, async (page, x) => {
+    x.result = await work(page);
+  });
   assert.equal(run.failed, undefined);
   return run.result;
 }
@@ -80,12 +82,14 @@ for (const [what, body] of [
 
 test('sideways names what sticks out, also when it is a long word or a hidden tooltip', async () => {
   const word = '<p class="address">https://example.com/an/address/without/any/space/that/does/not/fit/on/a/phone</p>';
-  const tooltip = `<style>.tip { display: inline-block; position: relative } .tip::after { content: "Name"; position: absolute; width: 500px; opacity: 0 }</style>
+  const tooltip = `<style>.tip { display: inline-block; position: relative }
+    .tip::after { content: "Name"; position: absolute; width: 500px; opacity: 0 }</style>
     <main><p><a class="tip">Logo</a></p></main>`;
+  const wideWithin = WIDE.replace('></div>', '><p class="inner">In it</p></div>');
   assert.match((await reading('sideways', word, PHONE)).widest, /^p\.address "https/);
   assert.equal((await reading('sideways', tooltip, PHONE)).widest, 'a.tip "Logo"');
   assert.equal((await reading('sideways', `<body dir="rtl"><main>${WIDE}</main>`)).widest, 'div.wide');
-  assert.equal((await reading('sideways', WIDE.replace('></div>', '><p class="inner">In it</p></div>'))).widest, 'div.wide "In it"');
+  assert.equal((await reading('sideways', wideWithin)).widest, 'div.wide "In it"');
 });
 
 test('clicks leaves out what is closed, scrolled away or beside the window, and counts it', async () => {
@@ -94,16 +98,16 @@ test('clicks leaves out what is closed, scrolled away or beside the window, and 
   const body = `<p><a href="/">Free</a></p>
     <details><summary>Question</summary><a href="/">In closed details</a></details>
     <div style="${shut}"><a href="/">In a panel without height</a></div>
-    <div style="display: grid; grid-template-rows: 0fr"><div style="overflow: hidden"><a href="/">In a closed row</a></div></div>
-    <div style="display: flex; width: 300px; overflow-x: auto">${slide.repeat(4)}</div>
+    <div style="display: grid; grid-template-rows: 0fr"><div style="${shut}"><a href="/">In a closed row</a></div></div>
+    <div style="display: flex; width: 340px; overflow-x: auto">${slide.repeat(4)}</div>
     <a href="/" style="position: absolute; left: 3000px">Beside the window</a><p>Words below</p>`;
-  const { tested, covered, unreached, notOnShow } = await reading('clicks', body);
-  // On show are the free link, the question and one slide and a half.
-  assert.deepEqual({ tested, covered, unreached, notOnShow }, { tested: 4, covered: [], unreached: [], notOnShow: 6 });
+  // On show are the free link, the question, one slide and the larger part of the next one.
+  assert.deepEqual(await reading('clicks', body), { tested: 4, covered: [], unreached: [], notOnShow: 6 });
 });
 
 test('clicks waits for a footer that lies under the page until the page ends', async () => {
-  const body = `<style>body { margin: 0 } main { position: relative; z-index: 1; height: 2000px; margin-bottom: 200px; background: #fff }
+  const body = `<style>body { margin: 0 }
+    main { position: relative; z-index: 1; height: 2000px; margin-bottom: 200px; background: #fff }
     footer { position: fixed; bottom: 0; height: 200px; width: 100% }</style>
     <main>Page</main><footer><a href="/">Contact</a></footer>`;
   assert.deepEqual(await reading('clicks', body), { tested: 1, covered: [], unreached: [], notOnShow: 0 });
@@ -124,9 +128,10 @@ test('clicks lets two links overlap a little at the edge', async () => {
 });
 
 test('clipped leaves out a logo that stands in place of its words', async () => {
-  const logo = indent => `<span style="display: block; width: 90px; height: 24px; overflow: hidden; text-indent: ${indent}">A name that is long</span>`;
+  const logo = indent => `<style>a { display: block; width: 90px; height: 24px; overflow: hidden }</style>
+    <a style="text-indent: ${indent}">A name that is long</a>`;
   assert.deepEqual(await reading('clipped', logo('-9999px')), []);
-  assert.equal((await reading('clipped', logo('0'))).length, 1);
+  assert.deepEqual(await reading('clipped', logo('0')), ['a "A name that is long"']);
 });
 
 test('clicks looks twice before it calls a link covered', async () => {
@@ -138,7 +143,8 @@ test('clicks looks twice before it calls a link covered', async () => {
 });
 
 test('linksOnScreen does not count links in a menu that is closed by its height', async () => {
-  const menu = height => `<nav style="overflow: hidden; max-height: ${height}"><a href="/">One</a> <a href="/">Two</a></nav>`;
+  const menu = height => `<nav style="overflow: hidden; max-height: ${height}">
+    <a href="/">One</a> <a href="/">Two</a></nav>`;
   assert.equal((await reading('linksOnScreen', menu('0'))).length, 0);
   assert.equal((await reading('linksOnScreen', menu('none'))).length, 2);
 });
@@ -181,7 +187,8 @@ test('fields finds a label that only a screen reader gets, and the keyboard a fi
 });
 
 test('smallTargets tells a button from a plain text link', async () => {
-  const body = '<p><a href="/">About us</a></p><p><a href="/" style="background: #17324d; padding: 2px 6px">Buy</a></p>';
+  const body = `<p><a href="/">About us</a></p>
+    <p><a href="/" style="background: #17324d; padding: 2px 6px">Buy</a></p>`;
   const { buttons, links } = await reading('smallTargets', body, PHONE);
   assert.match(links.join(), /^a "About us"/);
   assert.match(buttons.join(), /^a "Buy"/);
@@ -211,7 +218,8 @@ test('a page without an icon tag has the icon that browsers ask for by themselve
 });
 
 test('a field that suggests words is no menu button', async () => {
-  const body = '<header><input role="combobox" aria-expanded="false"> <button aria-expanded="false">Menu</button></header>';
+  const body = `<header><input role="combobox" aria-expanded="false">
+    <button aria-expanded="false">Menu</button></header>`;
   assert.deepEqual((await reading('menuButtons', body)).map(button => button.name), ['button "Menu"']);
 });
 
@@ -231,8 +239,9 @@ test('a menu opens also when it pushes the links of the page off the screen', as
   assert.equal(menu.opens, true);
 });
 
-test('the walk with Tab waits for no gliding page, and sees a focus that only shows as opacity', async () => {
-  const body = `<style>html { scroll-behavior: smooth } .arrow { outline: 0; opacity: .5 } .arrow:focus { opacity: .9 }</style>
+test('the walk with Tab copes with a page that glides, and with a focus that only shows as opacity', async () => {
+  const body = `<style>html { scroll-behavior: smooth }
+    .arrow { outline: 0; opacity: .5 } .arrow:focus { opacity: .9 }</style>
     <button class="arrow">Next</button><div style="height: 9000px"></div><a href="/">Back to top</a>`;
   const { count, noRing, unseen } = await onPage(body, COMPUTER, page => walkWithTab(page, 5));
   assert.deepEqual({ count, noRing, unseen }, { count: 2, noRing: [], unseen: [] });
@@ -240,20 +249,22 @@ test('the walk with Tab waits for no gliding page, and sees a focus that only sh
 
 test('a menu that covers its own button is closed with its cross', async () => {
   const body = `<header><button onclick="menu.hidden = false">Menu</button></header>
-    <nav id="menu" hidden style="position: fixed; inset: 0; background: #fff">
-    <a href="/">One</a> <a href="/">Two</a> <button aria-label="Close menu" onclick="menu.hidden = true">x</button></nav>`;
+    <nav id="menu" hidden style="position: fixed; inset: 0; background: #fff"><a href="/">One</a> <a href="/">Two</a>
+    <button aria-label="Close menu" onclick="menu.hidden = true">x</button></nav>`;
   const { tried: [menu] } = await onPage(body, PHONE, page => tryMenus(page, 1));
   assert.deepEqual([menu.opens, menu.closesOnEscape, menu.closes], [true, false, true]);
 });
 
 test('pastTheEdge finds words that the window itself cuts off', async () => {
-  const body = '<style>body { overflow-x: hidden }</style><p style="width: 2000px">One line. <b class="end">The end of it</b></p>';
-  const cut = `${body.replace('One line.', '<span style="display: inline-block; width: 1400px">One line.</span>')}`;
-  assert.deepEqual(await reading('pastTheEdge', body), []);
-  assert.deepEqual(await reading('pastTheEdge', cut), ['b.end "The end of it"']);
-  // Words for screen readers inside a link are no fault there.
-  const hidden = `<style>body { overflow-x: hidden } i { position: absolute; clip-path: inset(50%) }</style>
-    <a style="position: absolute; right: 0">Mail<i>Write to us by email</i></a>`;
-  assert.deepEqual(await reading('pastTheEdge', hidden), []);
-  assert.deepEqual(await reading('pastTheEdge', hidden.replace(/<i>(.*)<\/i>/, '<i><span>$1</span></i>')), []);
+  const body = gap => `<style>body { overflow-x: hidden }</style>
+    <p style="width: 2000px">One line.<b class="end" style="margin-left: ${gap}px">The end of it</b></p>`;
+  assert.deepEqual(await reading('pastTheEdge', body(10)), []);
+  assert.deepEqual(await reading('pastTheEdge', body(1320)), ['b.end "The end of it"']);
+});
+
+test('pastTheEdge leaves out words for screen readers, also when the hiding box is around them', async () => {
+  const body = words => `<style>body { overflow-x: hidden } i { position: absolute; clip-path: inset(50%) }</style>
+    <a style="position: absolute; right: 0">Mail<i>${words}</i></a>`;
+  assert.deepEqual(await reading('pastTheEdge', body('Write to us by email')), []);
+  assert.deepEqual(await reading('pastTheEdge', body('<span>Write to us by email</span>')), []);
 });

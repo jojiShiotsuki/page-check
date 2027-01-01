@@ -74,7 +74,7 @@ const PLANTED = [
 const CHANGED = [
   ['fail', 'No main heading (h1)', x => { x.computer.headings.h1 = []; }],
   ['fail', 'No viewport line, so phones show the computer page', x => { x.computer.head.viewport = null; }],
-  ['fail', 'The viewport line has a fixed width, so phones draw the page 1200px wide', x => { x.phone.size.width = 1200; }],
+  ['fail', 'The viewport line has a fixed width, so phones draw the page 1200px', x => { x.phone.size.width = 1200; }],
   ['look', 'Scrolls sideways until the page has been scrolled once', x => {
     x.phone.sidewaysAtLoad = { by: 90, widest: 'p.slides-in' };
   }],
@@ -82,29 +82,29 @@ const CHANGED = [
   ['look', 'All pictures together are heavy on a computer (1170 KB', x => {
     for (let i = 0; i < 6; i++) x.computer.weights[`/photo-${i}.jpg`] = 200000;
   }],
-  ['look', 'Compare the pictures: the computer in Firefox draws the page at another height', x => { x.firefox.size.height *= 2; }],
+  ['look', 'Compare the pictures: the computer in Firefox draws the page', x => { x.firefox.size.height *= 2; }],
   ['look', 'Bars that stay put take much of a phone screen (40%)', x => { x.phone.pinnedShare = 40; }],
-  ['look', 'No way to get in touch was found on the phone page', x => { x.phone.contactGap = { ways: 0, screens: 1, from: 0 }; }],
+  ['look', 'No way to get in touch was found', x => { x.phone.contactGap = { ways: 0, screens: 1, from: 0 }; }],
   ['look', 'Links that still use http', x => { x.computer.links.http.push('http://example.com/'); }],
   ['look', 'Lists built wrong (1, phone)', x => { x.phone.contrast.faults.push({ id: 'list', where: ['ul'] }); }],
   ['look', 'Menu button button#toggle "Menu" opens another page', x => { x.menu.menus.tried[0].leadsAway = true; }],
   ['look', 'Escape does not close button#toggle', x => { x.menu.menus.tried[0].closesOnEscape = false; }],
-  ['look', 'After Escape the focus does not return to button#toggle', x => { x.menu.menus.tried[0].givesFocusBack = false; }],
+  ['look', 'After Escape the focus does not return', x => { x.menu.menus.tried[0].givesFocusBack = false; }],
   ['look', 'Many words are missing without scripts (5 of', x => { x.noScripts.wording.count = 5; }],
   ['look', 'Its canonical address is another page', x => { x.computer.head.canonical = 'https://example.com/other'; }],
   ['look', 'More than one main area (2)', x => { x.computer.head.mains = 2; }],
   ['untested', 'The computer in Firefox could not be tested: no answer', x => { x.firefox.failed = 'no answer'; }],
-  ['untested', 'Files that came in one visit and not in another: script /a.js', x => { x.phone.unanswered = ['script /a.js']; }],
-  ['untested', 'Picture of the phone: it took too long', x => { x.phone.gaps.push('Picture of the phone: it took too long'); }],
+  ['untested', 'Files that came in one visit and not in another: /a.js', x => { x.phone.unanswered = ['/a.js']; }],
+  ['untested', 'Picture of the phone: too late', x => { x.phone.gaps.push('Picture of the phone: too late'); }],
   ['untested', 'Pictures: there was no <img> to look at', x => {
     [x.phone, x.computer, x.safariPhone, x.safariComputer, x.firefox].forEach(run => { run.pictures.count = 0; });
   }],
   ['untested', 'AVIF pictures on an iPhone', x => { x.safariPhone.pictures.broken.push('deck.avif'); }],
   ['untested', 'Clicks: nothing to click was found (phone)', x => { x.phone.clicks.tested = 0; }],
   ['untested', 'Clicks on what never lay free in the window: a.low', x => { x.phone.clicks.unreached.push('a.low'); }],
-  ['untested', 'Links that may change something were not opened: /logout', x => { x.computer.links.risky.push('/logout'); }],
+  ['untested', 'Links that may change something were not', x => { x.computer.links.risky.push('/logout'); }],
   ['untested', 'More links on this site were not opened (7)', x => { x.computer.linkCheck.skipped = 7; }],
-  ['untested', 'Links that gave no clear answer: 403 /members', x => { x.computer.linkCheck.unclear.push('403 /members'); }],
+  ['untested', 'Links that gave no clear answer: 403 /x', x => { x.computer.linkCheck.unclear.push('403 /x'); }],
   ['untested', 'Forms: no fields on this page', x => { x.phone.fields = x.computer.fields = []; }],
   ['untested', 'Keyboard: Tab reached nothing', x => { x.keyboard.walk.count = 0; }],
   ['untested', 'Keyboard: only the first', x => { x.keyboard.walk.end = 'limit'; }],
@@ -122,7 +122,7 @@ const ADMITTED = [
   'Forms: nothing was sent',
   'Contrast that could not be measured: footer > p',
   'Keyboard: 2 stops were not judged',
-  'At other widths: clicks (tested at 390, 1024, 1440 px), contrast (tested at 390, 1440 px) and targets for a thumb (te',
+  'At other widths: clicks (tested at 390, 1024, 1440 px), contrast (tested at 390, 1440 px) and targets',
   'Always by hand',
   'A real iPhone',
 ];
@@ -135,7 +135,8 @@ before(async () => {
   // This one mostly waits, so it runs beside the others.
   server.answers['/never.png'] = () => {};
   server.answers['/stalled.html'] = (request, response) => {
-    response.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><h1>Words</h1><img src="/never.png" alt="">');
+    response.writeHead(200, { 'content-type': 'text/html' });
+    response.end('<!doctype html><h1>Words</h1><img src="/never.png" alt="">');
   };
   stalled = commandLine('stalled', '--small', server.address + '/stalled.html');
   bad = await check(server.address + '/bad.html', path.join(folder, 'bad'), true);

@@ -2,7 +2,7 @@
   "name": "page-check",
   "version": "1.0.0",
   "private": true,
-  "description": "Checks one web page in three browser engines at 21 window sizes, and says what it did not test.",
+  "description": "Checks one web page in three browser engines and at 14 window sizes, and says what it did not test.",
   "author": "Joji Shiotsuki (https://jojishiotsuki.com)",
   "license": "MIT",
   "engines": {
