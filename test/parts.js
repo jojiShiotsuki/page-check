@@ -3,6 +3,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 const { PHONE, COMPUTER, ask, visit } = require('../lib/visit');
+const { tryMenus } = require('../lib/keyboard');
 const { serve } = require('./server');
 
 let server, browser;
@@ -113,6 +114,14 @@ test('linksOnScreen does not count links in a menu that is closed by its height'
   const menu = height => `<nav style="overflow: hidden; max-height: ${height}"><a href="/">One</a> <a href="/">Two</a></nav>`;
   assert.equal(await reading('linksOnScreen', menu('0')), 0);
   assert.equal(await reading('linksOnScreen', menu('none')), 2);
+});
+
+test('a menu that covers its own button is closed with its cross', async () => {
+  const body = `<header><button onclick="menu.hidden = false">Menu</button></header>
+    <nav id="menu" hidden style="position: fixed; inset: 0; background: #fff">
+    <a href="/">One</a> <a href="/">Two</a> <button aria-label="Close menu" onclick="menu.hidden = true">x</button></nav>`;
+  const { tried: [menu] } = await onPage(body, PHONE, page => tryMenus(page, 1));
+  assert.deepEqual([menu.opens, menu.closesOnEscape, menu.closes], [true, false, true]);
 });
 
 test('pastTheEdge finds words that the window itself cuts off', async () => {

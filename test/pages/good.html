@@ -4,7 +4,8 @@
      - a circle sticks out of the window on computers, where the body hides it
      - one link is higher than the window
      - links lie in closed answers and in the next slide of a slider
-     - some words fade in when they are scrolled to, also with motion switched off -->
+     - some words fade in when they are scrolled to, also with motion switched off
+     - the focus shows as a line under a link and beside a hidden tick box, and a date field has four Tab stops -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -26,6 +27,14 @@
   img { display: block; width: 100%; max-width: 640px; height: auto; aspect-ratio: 16/9; object-fit: cover; }
   label { display: block; margin-top: 14px; }
   input, textarea { display: block; width: 100%; max-width: 420px; min-height: 48px; padding: 10px; border: 1px solid #555; font-size: 17px; }
+  .tick { display: flex; align-items: center; gap: 10px; min-height: 48px; }
+  .tick input { position: absolute; width: 1px; min-height: 0; height: 1px; opacity: 0; outline: none; }
+  .tick span { width: 26px; height: 26px; border: 2px solid #222; }
+  .tick input:focus-visible + span { outline: 3px solid #c2410c; }
+  .line { position: relative; outline: none; }
+  .line::after { content: ''; position: absolute; inset: auto 0 6px; height: 4px; background: #c2410c; transform: scaleX(0); }
+  .line:focus-visible::after { transform: scaleX(1); }
+  iframe { width: 100%; height: 80px; border: 0; }
   button { min-height: 48px; min-width: 48px; padding: 0 20px; font-size: 17px; }
   .button { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 8px; background: #17324d; color: #fff; text-decoration: none; }
   .tall { display: flex; align-items: center; min-height: 110vh; }
@@ -51,7 +60,7 @@
 <main>
   <h1>Decks built to last</h1>
   <p>We build decks in and around Springfield.</p>
-  <p><a class="button" href="/other.html">Get a quote</a></p>
+  <p><a class="button" href="/other.html">Get a quote</a> <a class="button line" href="/other.html">See all decks</a></p>
   <h2 id="work">Recent decks we built</h2>
   <img src="/pic.svg" alt="A finished deck with a railing" width="640" height="360">
   <p>Read more about <a href="/other.html">how we work</a> before you call us about your own deck.</p>
@@ -68,11 +77,15 @@
   <form action="/send" method="post">
     <label for="name">Name</label><input id="name" name="name" autocomplete="name">
     <label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email">
+    <label for="day">Day of the visit</label><input id="day" name="day" type="date">
     <label for="what">What do you need?</label><textarea id="what" name="what" rows="4"></textarea>
+    <label class="tick"><input type="checkbox" name="call"><span></span> Call me back</label>
     <p><button type="submit">Send</button></p>
   </form>
   <p><a class="tall" href="/other.html">One link as high as the window</a></p>
   <p class="fade">We answer on the same day.</p>
+  <iframe src="/other.html" title="Opening hours"></iframe>
+  <opening-hours></opening-hours>
 </main>
 <footer>
   <p>Clean Decks, Springfield</p>
@@ -84,6 +97,11 @@
   // It fades out again when it leaves the window.
   new IntersectionObserver(parts => parts.forEach(x => x.target.classList.toggle('in', x.isIntersecting)))
     .observe(document.querySelector('.fade'));
+  customElements.define('opening-hours', class extends HTMLElement {
+    connectedCallback() {
+      this.attachShadow({ mode: 'open' }).innerHTML = '<p>Open until five. <a href="/other.html">All hours</a></p>';
+    }
+  });
   const toggle = document.getElementById('toggle');
   const menu = document.getElementById('menu');
   const show = open => { menu.hidden = !open; toggle.setAttribute('aria-expanded', open); };

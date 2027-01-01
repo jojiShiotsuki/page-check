@@ -10,6 +10,10 @@
   * { box-sizing: border-box; }
   body { margin: 0; font: 17px/1.6 Georgia, serif; color: #222; }
   header { padding: 10px; }
+  header form { display: inline; }
+  #panel { width: 600px; }
+  .pulse { animation: pulse 1.5s infinite; }
+  @keyframes pulse { to { box-shadow: 0 0 0 18px #1231; } }
   main { padding: 20px; }
   a:focus, button:focus, input:focus { outline: none; }
   .wide, .almost, .zoomed { background: #eee; }
@@ -38,6 +42,8 @@
 <header>
   <a href="#">Dead link</a>
   <form action="/send" method="post"><button id="toggle" aria-expanded="false">Menu</button></form>
+  <button id="more" type="button" aria-expanded="false">More</button>
+  <nav id="panel" hidden><a href="/other.html">One</a> <a href="/other.html">Two</a></nav>
 </header>
 <main>
   <h1>First title here</h1>
@@ -65,8 +71,16 @@
   <p class="rise">These words never come for a visitor who has switched motion off.</p>
   <div class="card">A card <button class="buy" type="button">Only under a mouse</button></div>
   <div style="height: 1800px"></div>
+  <button class="pulse" type="button">Pulses and shows no focus</button>
+  <button id="trap" type="button">Keeps the focus</button>
 </main>
 <script>
+  const [more, panel, trap] = ['more', 'panel', 'trap'].map(id => document.getElementById(id));
+  more.onclick = () => {
+    panel.hidden = false;
+    more.setAttribute('aria-expanded', 'true');
+  };
+  trap.onkeydown = event => event.preventDefault();
   setTimeout(() => { throw new Error('planted script error'); }, 50);
 </script>
 </body>
