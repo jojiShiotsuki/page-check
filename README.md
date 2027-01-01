@@ -29,7 +29,7 @@ LOOK 18
  ...
 
 NOT TESTED 6
-  - Clicks on what never came on show: in a closed menu, in the next slide, below 60,000px (phone: 3, ...)
+  - Clicks on what never came on show: in a closed menu, the next slide or below 60,000px (phone: 3, ...)
   - Forms: nothing was sent. A real send still has to be done by hand
   - Always by hand: hover, pop-ups outside the header, scrolling on a real screen, grayscale, print
   - A real iPhone: what is called Safari here is Playwright's WebKit

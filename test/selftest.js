@@ -106,7 +106,7 @@ const CHANGED = [
   ['untested', 'More links on this site were not opened (7)', x => { x.computer.linkCheck.skipped = 7; }],
   ['untested', 'Links that gave no clear answer: 403 /x', x => { x.computer.linkCheck.unclear.push('403 /x'); }],
   ['untested', 'Forms: no fields on this page', x => { x.phone.fields = x.computer.fields = []; }],
-  ['untested', 'Keyboard: Tab reached nothing', x => { x.keyboard.walk.count = 0; }],
+  ['untested', 'Keyboard: Tab reached nothing', x => { x.keyboard.walk = { count: 0, inside: 0 }; }],
   ['untested', 'Keyboard: only the first', x => { x.keyboard.walk.end = 'limit'; }],
   ['untested', 'Menus and pop-ups: none', x => { x.menu.menus.tried = []; }],
   ['untested', 'Menu buttons in the header that were not tried (2)', x => { x.menu.menus.skipped = 2; }],
@@ -116,12 +116,12 @@ const CHANGED = [
 // What the report on good.html has to admit.
 const ADMITTED = [
   'The cookie notice (of an unknown kind) was closed first',
-  'Clicks on what never came on show: in a closed menu, in the next slide, below 60,000px (phone: 7, ',
+  'Clicks on what never came on show: in a closed menu, the next slide or below 60,000px (phone: 7, ',
   'The inside of embeds and web components: iframe "Opening hours", opening-hours',
   'Links to other sites were not opened (1)',
   'Forms: nothing was sent',
   'Contrast that could not be measured: footer > p',
-  'Keyboard: 2 stops were not judged',
+  'Keyboard stops that were not judged, such as those inside an embed (2)',
   'At other widths: clicks (tested at 390, 1024, 1440 px), contrast (tested at 390, 1440 px) and targets',
   'Always by hand',
   'A real iPhone',
