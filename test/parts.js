@@ -3,7 +3,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 const { PHONE, COMPUTER, ask, visit } = require('../lib/visit');
-const { tryMenus } = require('../lib/keyboard');
+const { walkWithTab, tryMenus } = require('../lib/keyboard');
 const { readPage } = require('../lib/readings');
 const { serve, sendFile } = require('./server');
 
@@ -78,10 +78,14 @@ for (const [what, body] of [
   });
 }
 
-test('sideways names what sticks out, also when it is a long word in a paragraph', async () => {
-  const body = '<p class="address">https://example.com/an/address/without/any/space/that/does/not/fit/on/a/phone</p>';
-  assert.match((await reading('sideways', body, PHONE)).widest, /^p\.address "https/);
-  assert.equal((await reading('sideways', `<body dir="rtl">${WIDE}`)).widest, 'div.wide');
+test('sideways names what sticks out, also when it is a long word or a hidden tooltip', async () => {
+  const word = '<p class="address">https://example.com/an/address/without/any/space/that/does/not/fit/on/a/phone</p>';
+  const tooltip = `<style>.tip { display: inline-block; position: relative } .tip::after { content: "Name"; position: absolute; width: 500px; opacity: 0 }</style>
+    <main><p><a class="tip">Logo</a></p></main>`;
+  assert.match((await reading('sideways', word, PHONE)).widest, /^p\.address "https/);
+  assert.equal((await reading('sideways', tooltip, PHONE)).widest, 'a.tip "Logo"');
+  assert.equal((await reading('sideways', `<body dir="rtl"><main>${WIDE}</main>`)).widest, 'div.wide');
+  assert.equal((await reading('sideways', WIDE.replace('></div>', '><p class="inner">In it</p></div>'))).widest, 'div.wide "In it"');
 });
 
 test('clicks leaves out what is closed, scrolled away or beside the window, and counts it', async () => {
@@ -113,10 +117,30 @@ test('clicks tries a button that touches the top of the window', async () => {
   assert.equal((await reading('clicks', body)).tested, 1);
 });
 
+test('clicks lets two links overlap a little at the edge', async () => {
+  const link = left => `<a href="/" style="position: absolute; left: ${left}px; width: 200px; height: 48px">Link</a>`;
+  assert.deepEqual((await reading('clicks', link(0) + link(190))).covered, []);
+  assert.deepEqual((await reading('clicks', link(0) + link(150))).covered, ['a "Link" is covered by a']);
+});
+
+test('clipped leaves out a logo that stands in place of its words', async () => {
+  const logo = indent => `<span style="display: block; width: 90px; height: 24px; overflow: hidden; text-indent: ${indent}">A name that is long</span>`;
+  assert.deepEqual(await reading('clipped', logo('-9999px')), []);
+  assert.equal((await reading('clipped', logo('0'))).length, 1);
+});
+
+test('clicks looks twice before it calls a link covered', async () => {
+  const lid = '<div id="lid" style="position: absolute; inset: 0"></div>';
+  const body = `<p><a href="/">Link in a slide</a></p>${lid}`;
+  assert.equal((await reading('clicks', body)).covered.length, 1);
+  const passing = `${body}<script>setTimeout(() => document.getElementById('lid').remove(), 500)</script>`;
+  assert.deepEqual((await reading('clicks', passing)).covered, []);
+});
+
 test('linksOnScreen does not count links in a menu that is closed by its height', async () => {
   const menu = height => `<nav style="overflow: hidden; max-height: ${height}"><a href="/">One</a> <a href="/">Two</a></nav>`;
-  assert.equal(await reading('linksOnScreen', menu('0')), 0);
-  assert.equal(await reading('linksOnScreen', menu('none')), 2);
+  assert.equal((await reading('linksOnScreen', menu('0'))).length, 0);
+  assert.equal((await reading('linksOnScreen', menu('none'))).length, 2);
 });
 
 test('wording reads the words as they were typed, not as CSS draws them', async () => {
@@ -152,6 +176,8 @@ test('fields finds a label that only a screen reader gets, and the keyboard a fi
     <input id="phone" inputmode="tel">`;
   const [field] = await reading('fields', body);
   assert.deepEqual([field.hasLabel, field.hasHiddenLabel, field.keyboard], [false, true, 'tel']);
+  const [unnamed] = await reading('fields', body.replace('position: absolute', 'display: none'));
+  assert.equal(unnamed.hasHiddenLabel, false);
 });
 
 test('smallTargets tells a button from a plain text link', async () => {
@@ -182,6 +208,29 @@ test('a page without an icon tag has the icon that browsers ask for by themselve
   assert.equal(await hasIcon(), false);
   server.answers['/favicon.ico'] = (request, response) => sendFile('pic.png', response);
   assert.equal(await hasIcon(), true);
+});
+
+test('a menu that fades out slowly does close', async () => {
+  const body = `<style>nav { visibility: hidden; transition: visibility 1.2s } nav.open { visibility: visible }</style>
+    <header><button onclick="menu.classList.toggle('open')">Menu</button></header>
+    <nav id="menu"><a href="/">One</a> <a href="/">Two</a></nav>`;
+  const { tried: [menu] } = await onPage(body, PHONE, page => tryMenus(page, 1));
+  assert.deepEqual([menu.opens, menu.closesOnEscape, menu.closes], [true, false, true]);
+});
+
+test('a menu opens also when it pushes the links of the page off the screen', async () => {
+  const body = `<header><button onclick="menu.hidden = false">Menu</button></header>
+    <nav id="menu" hidden style="height: 900px"><a href="/">One</a> <a href="/">Two</a></nav>
+    <main>${'<a href="/">Link</a> '.repeat(5)}</main>`;
+  const { tried: [menu] } = await onPage(body, PHONE, page => tryMenus(page, 1));
+  assert.equal(menu.opens, true);
+});
+
+test('the walk with Tab waits for no gliding page, and sees a focus that only shows as opacity', async () => {
+  const body = `<style>html { scroll-behavior: smooth } .arrow { outline: 0; opacity: .5 } .arrow:focus { opacity: .9 }</style>
+    <button class="arrow">Next</button><div style="height: 9000px"></div><a href="/">Back to top</a>`;
+  const { count, noRing, unseen } = await onPage(body, COMPUTER, page => walkWithTab(page, 5));
+  assert.deepEqual({ count, noRing, unseen }, { count: 2, noRing: [], unseen: [] });
 });
 
 test('a menu that covers its own button is closed with its cross', async () => {

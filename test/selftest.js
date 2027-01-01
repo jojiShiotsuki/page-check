@@ -94,6 +94,7 @@ const CHANGED = [
   ['look', 'Its canonical address is another page', x => { x.computer.head.canonical = 'https://example.com/other'; }],
   ['look', 'More than one main area (2)', x => { x.computer.head.mains = 2; }],
   ['untested', 'The computer in Firefox could not be tested: no answer', x => { x.firefox.failed = 'no answer'; }],
+  ['untested', 'Files that came in one visit and not in another: script /a.js', x => { x.phone.unanswered = ['script /a.js']; }],
   ['untested', 'Picture of the phone: it took too long', x => { x.phone.gaps.push('Picture of the phone: it took too long'); }],
   ['untested', 'Pictures: there was no <img> to look at', x => {
     [x.phone, x.computer, x.safariPhone, x.safariComputer, x.firefox].forEach(run => { run.pictures.count = 0; });
