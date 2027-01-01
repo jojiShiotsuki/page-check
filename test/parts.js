@@ -210,6 +210,11 @@ test('a page without an icon tag has the icon that browsers ask for by themselve
   assert.equal(await hasIcon(), true);
 });
 
+test('a field that suggests words is no menu button', async () => {
+  const body = '<header><input role="combobox" aria-expanded="false"> <button aria-expanded="false">Menu</button></header>';
+  assert.deepEqual((await reading('menuButtons', body)).map(button => button.name), ['button "Menu"']);
+});
+
 test('a menu that fades out slowly does close', async () => {
   const body = `<style>nav { visibility: hidden; transition: visibility 1.2s } nav.open { visibility: visible }</style>
     <header><button onclick="menu.classList.toggle('open')">Menu</button></header>
@@ -246,4 +251,9 @@ test('pastTheEdge finds words that the window itself cuts off', async () => {
   const cut = `${body.replace('One line.', '<span style="display: inline-block; width: 1400px">One line.</span>')}`;
   assert.deepEqual(await reading('pastTheEdge', body), []);
   assert.deepEqual(await reading('pastTheEdge', cut), ['b.end "The end of it"']);
+  // Words for screen readers inside a link are no fault there.
+  const hidden = `<style>body { overflow-x: hidden } i { position: absolute; clip-path: inset(50%) }</style>
+    <a style="position: absolute; right: 0">Mail<i>Write to us by email</i></a>`;
+  assert.deepEqual(await reading('pastTheEdge', hidden), []);
+  assert.deepEqual(await reading('pastTheEdge', hidden.replace(/<i>(.*)<\/i>/, '<i><span>$1</span></i>')), []);
 });
