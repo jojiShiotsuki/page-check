@@ -1,0 +1,142 @@
+// Proves the checks: every fault planted in bad.html has to be named, and good.html has to come out clean.
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { execFile } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { check } = require('../lib/check');
+const { onlyNew } = require('../lib/before');
+const { serve } = require('./server');
+
+// What the verdict on bad.html has to hold: FAIL or LOOK, the title, and a piece of its details.
+const PLANTED = [
+  ['fail', 'Script errors on the page', 'planted script error'],
+  ['fail', 'Files of this site that do not load', 'missing.jpg'],
+  ['fail', 'The page scrolls sideways', 'div.wide'],
+  ['fail', 'The page scrolls sideways', 'zooms out to fit it'],
+  ['fail', 'At 200% zoom the page scrolls sideways', 'div.wide'],
+  ['fail', 'Pictures that do not show', 'missing.jpg'],
+  ['fail', 'Pictures with no alt text at all', 'pic.svg'],
+  ['fail', 'Pictures stretched or squashed', 'pic.png'],
+  ['fail', 'Buttons or controls under 44px on a phone', 'Tiny button'],
+  ['fail', 'Links or buttons that do not get the click', 'Covered link here'],
+  ['fail', 'Unfinished words on the page', 'lorem ipsum'],
+  ['fail', 'Unfinished words on the page', 'NEED INFO'],
+  ['fail', 'Unfinished words on the page', '{{first_name}}'],
+  ['fail', 'More than one main heading (2 times h1)', 'Second title here'],
+  ['fail', 'Links that go nowhere', 'Dead link'],
+  ['fail', 'Jump links with no target', '#nowhere'],
+  ['fail', 'Phone, email or web addresses written wrong', 'tel:call-us'],
+  ['fail', 'Links on this site that answer with an error', 'gone.html'],
+  ['fail', 'Fields with no label', 'phone'],
+  ['fail', 'Fields with text under 16px, so an iPhone zooms in', 'phone'],
+  ['fail', 'Words too faint against what is behind them', '1.98:1, needs 4.5'],
+  ['fail', 'Links with no words', 'other.html'],
+  ['fail', 'Keyboard stops that show no focus ring', 'Dead link'],
+  ['fail', 'Menu button button#toggle "Menu" does not open'],
+  ['fail', 'Texts that stay hidden when motion is switched off', 'p.wait'],
+  ['fail', 'No page title'],
+  ['fail', 'The page does not name its language'],
+  ['look', 'Words cut off by their own box', 'div.cut'],
+  ['look', 'With the text alone doubled the page scrolls sideways', 'div.wide'],
+  ['look', 'Alt text that is a file name', 'IMG_2041.jpg'],
+  ['look', 'Heading levels that skip a step', 'h1 to h4'],
+  ['look', 'Headings with one word alone on the last line', 'ends on "weather"'],
+  ['look', 'Fields that open the wrong phone keyboard', 'phone'],
+  ['look', 'Words over a picture or a fade that may be hard to read', 'Pale words over a picture'],
+  ['look', 'Keyboard stops you cannot see', 'a'],
+  ['look', 'No search description'],
+  ['look', 'Hidden from Google (noindex)'],
+  ['look', 'No sharing picture'],
+  ['look', 'No browser tab icon'],
+];
+
+const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'page-check-test-'));
+let server, bad, good;
+
+before(async () => {
+  server = await serve(0);
+  bad = await check(server.address + '/bad.html', path.join(folder, 'bad'), true);
+  good = await check(server.address + '/good.html', path.join(folder, 'good'), true);
+});
+
+after(() => {
+  server.close();
+  fs.rmSync(folder, { recursive: true, force: true });
+});
+
+// Runs page-check.js the way a deploy script does.
+function commandLine(out, ...words) {
+  const file = path.join(__dirname, '..', 'page-check.js');
+  return new Promise(done => {
+    execFile(process.execPath, [file, '--out', path.join(folder, out), ...words], (error, text) => {
+      done({ exitCode: error ? error.code : 0, text });
+    });
+  });
+}
+
+for (const [kind, title, detail] of PLANTED) {
+  test(`bad page, ${kind.toUpperCase()}: ${title}${detail ? ` (${detail})` : ''}`, () => {
+    const found = bad.verdict[kind].filter(([name]) => name.startsWith(title));
+    assert.ok(found.length, `not reported. Reported were: ${bad.verdict[kind].map(([name]) => name).join(' | ')}`);
+    const details = found.flatMap(([, lines]) => lines);
+    assert.ok(!detail || details.some(line => line.includes(detail)), `reported without it: ${details.join(' | ')}`);
+  });
+}
+
+test('good page: no FAIL and no LOOK', () => {
+  assert.deepEqual({ fail: good.verdict.fail, look: good.verdict.look }, { fail: [], look: [] });
+});
+
+test('good page: the cookie notice is closed first, and the report says so', () => {
+  assert.match(good.verdict.untested.join('\n'), /The cookie notice .* was closed first/);
+});
+
+test('every visit in all three engines comes to its end', () => {
+  for (const { name, failed, gaps } of [...Object.values(bad.runs), ...Object.values(good.runs)]) {
+    assert.deepEqual({ name, failed, gaps }, { name, failed: undefined, gaps: [] });
+  }
+  assert.equal(good.verdict.sizes, 21);
+});
+
+test('the pictures are made', () => {
+  const names = bad.sheets.map(file => path.basename(file));
+  assert.deepEqual(names, ['phone.jpg', 'computer.jpg', 'safari-phone.jpg', 'sizes.jpg']);
+  for (const file of bad.sheets) assert.ok(fs.statSync(file).size > 5000, `${file} is empty`);
+});
+
+test('exit code: 1 with a FAIL, 0 without one, 2 when the page or a part of it could not be tested', async () => {
+  const exitCode = async page => (await commandLine('codes', '--small', page)).exitCode;
+  assert.equal(await exitCode(server.address + '/bad.html'), 1);
+  assert.equal(await exitCode(server.address + '/good.html'), 0);
+  assert.equal(await exitCode(server.address + '/phones-only/good.html'), 2);
+  assert.equal(await exitCode('http://127.0.0.1:1'), 2);
+});
+
+test('--before: an unchanged page has nothing new, even when the second run is the small one', async () => {
+  await commandLine('before', '--before', server.address + '/bad.html');
+  const { exitCode, text } = await commandLine('before', '--small', server.address + '/bad.html');
+  assert.match(text, /Nothing new since the run before the change/);
+  assert.equal(exitCode, 0);
+});
+
+test('--before: a new fault is listed alone', () => {
+  const isNew = ([title]) => title.startsWith('Buttons or controls under 44px');
+  const withoutIt = ([title, details]) => [title, details.filter(line => !line.includes('Tiny button'))];
+  const old = { fail: bad.verdict.fail.map(x => (isNew(x) ? withoutIt(x) : x)), look: bad.verdict.look };
+  const { fail, look } = onlyNew(bad.verdict, old);
+  assert.equal(look.length, 0);
+  assert.deepEqual(fail.map(([, details]) => details.length), [1]);
+  assert.match(fail[0][1][0], /Tiny button/);
+});
+
+test('--before: two addresses that differ by a number are two faults', () => {
+  const broken = (...pages) => ({ fail: [['Links that fail', pages.map(page => `404 /${page}`)]], look: [] });
+  assert.deepEqual(onlyNew(broken('page-1', 'page-2'), broken('page-1')).fail, broken('page-2').fail);
+});
+
+// Last, because every test before it could have sent one. The menu button of bad.html sits in a form.
+test('no form was sent', () => {
+  assert.deepEqual(server.forms, []);
+});

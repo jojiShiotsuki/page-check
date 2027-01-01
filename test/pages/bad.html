@@ -1,0 +1,64 @@
+<!doctype html>
+<!-- Every part of this page has a fault on purpose. test/selftest.js lists them all. -->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title></title>
+<meta name="robots" content="noindex">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 17px/1.6 Georgia, serif; color: #222; }
+  header { padding: 10px; }
+  main { padding: 20px; }
+  a:focus, button:focus, input:focus { outline: none; }
+  .wide { width: 1500px; background: #eee; }
+  .faint { color: #b8b8b8; background: #fff; }
+  .tiny { display: inline-block; padding: 2px 6px; background: #17324d; color: #fff; font-size: 12px; line-height: 14px; }
+  .cut { width: 180px; height: 24px; overflow: hidden; }
+  .under { position: relative; width: 200px; }
+  .under a { display: inline-flex; align-items: center; min-height: 48px; }
+  .lid { position: absolute; inset: 0; z-index: 5; }
+  .squashed { width: 300px; height: 300px; }
+  .lone { width: 330px; font: 34px/1.2 monospace; }
+  .over { padding: 30px; background: url(/pic.svg) center/cover; }
+  .over p { color: #9bb; font-size: 18px; }
+  .wait { opacity: 0; transition: opacity .5s; }
+  .wait.on { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+  <a href="#">Dead link</a>
+  <form action="/send" method="post"><button id="toggle" aria-expanded="false">Menu</button></form>
+</header>
+<main>
+  <h1>First title here</h1>
+  <h1>Second title here</h1>
+  <h4>Skipped a level</h4>
+  <div class="wide">This strip is wider than any phone or laptop window.</div>
+  <p class="faint">This gray text is too faint to read in daylight.</p>
+  <p><a class="tiny" href="/other.html">Tiny button</a></p>
+  <div class="cut">These words are cut off by a box that is far too small for them all.</div>
+  <div class="under"><a href="/other.html">Covered link here</a><div class="lid"></div></div>
+  <img src="/missing.jpg" width="200" height="100" alt="gone">
+  <img src="/pic.svg" width="100" height="60">
+  <img class="squashed" src="/pic.png" alt="IMG_2041.jpg">
+  <p>Lorem ipsum dolor sit amet. NEED INFO: price. Hello {{first_name}}.</p>
+  <h2 class="lone">Decks that stand up to all years weather</h2>
+  <p>
+    <a href="#nowhere">Jump to nowhere</a> <a href="tel:call-us">Call</a>
+    <a href="/gone.html">Missing page</a> <a href="/other.html"></a>
+  </p>
+  <form><input name="phone" placeholder="Phone" style="font-size: 13px"><button type="button">Go</button></form>
+  <div class="over"><p>Pale words over a picture</p></div>
+  <p class="wait">This only shows after you scroll to it.</p>
+  <div style="height: 1800px"></div>
+</main>
+<script>
+  const waiting = document.querySelector('.wait');
+  new IntersectionObserver(([entry]) => entry.isIntersecting && waiting.classList.add('on')).observe(waiting);
+  setTimeout(() => { throw new Error('planted script error'); }, 50);
+</script>
+</body>
+</html>
