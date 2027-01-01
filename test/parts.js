@@ -161,6 +161,13 @@ test('smallTargets tells a button from a plain text link', async () => {
   assert.match(buttons.join(), /^a "Buy"/);
 });
 
+test('pinnedShare counts bars that lie on the page, not a footer under it', async () => {
+  const bar = place => `<div style="position: fixed; left: 0; right: 0; ${place}; height: 133px">Bar</div>`;
+  const page = '<main style="position: relative; height: 3000px; background: #fff">Page</main>';
+  assert.equal(await reading('pinnedShare', page + bar('top: 0') + bar('bottom: 0'), PHONE), 41);
+  assert.equal(await reading('pinnedShare', bar('bottom: 0') + page, PHONE), 0);
+});
+
 test('contactGap does not take facebook.com for a place to book', async () => {
   const link = address => `<p><a href="${address}">Our page</a></p>`;
   assert.equal((await reading('contactGap', link('https://www.facebook.com/page'), PHONE)).ways, 0);

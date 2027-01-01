@@ -39,6 +39,7 @@
   .cut { width: 180px; height: 24px; overflow: hidden; }
   .lone { max-width: 330px; font: 34px/1.2 monospace; }
   .squashed { width: 300px; height: 300px; }
+  @media (min-width: 900px) { .soft { width: 600px; } }
   .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .card .buy { opacity: 0; }
   .card:hover .buy { opacity: 1; }
@@ -57,6 +58,7 @@
   <h1>First title here</h1>
   <h1>Second title here</h1>
   <h4>Skipped a level</h4>
+  <h5></h5>
 
   <div class="wide">This strip is wider than a laptop window.</div>
   <div class="almost">This one is a few pixels wider than the smallest phone.</div>
@@ -84,6 +86,8 @@
   <img src="/missing.jpg" width="200" height="100" alt="gone">
   <img src="/pic.svg" width="100" height="60">
   <img class="squashed" src="/pic.png" alt="IMG_2041.jpg">
+  <img class="soft" src="/pic.png" width="200" alt="A picture that is too small for its place">
+  <img id="picky" src="/pic.png" width="200" alt="A picture that Firefox does not draw">
   <img src="/heavy.png" width="160" alt="A picture of 400 KB">
   <img src="http://127.0.0.1:9/elsewhere.jpg" alt="">
 
@@ -99,12 +103,13 @@
 </main>
 <script src="/dropped.js"></script>
 <script>
-  const [more, panel, trap] = ['more', 'panel', 'trap'].map(id => document.getElementById(id));
+  const [more, panel, trap, picky] = ['more', 'panel', 'trap', 'picky'].map(id => document.getElementById(id));
   more.onclick = () => {
     panel.hidden = false;
     more.setAttribute('aria-expanded', 'true');
   };
   trap.onkeydown = event => event.preventDefault();
+  if (navigator.userAgent.includes('Firefox')) picky.style.cssText = 'width: 0; height: 0';
   setTimeout(() => { throw new Error('planted script error'); }, 50);
 </script>
 </body>

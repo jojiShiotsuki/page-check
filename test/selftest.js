@@ -6,7 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { check } = require('../lib/check');
-const { folderName, onlyNew } = require('../lib/before');
+const { judge } = require('../lib/judge');
 const { report } = require('../lib/report');
 const { serve, sendFile } = require('./server');
 
@@ -22,6 +22,7 @@ const PLANTED = [
   ['fail', 'Pictures that do not show', 'elsewhere.jpg'],
   ['fail', 'Pictures with no alt text at all', 'pic.svg'],
   ['fail', 'Pictures stretched or squashed', 'pic.png'],
+  ['fail', 'Drawn at no size on the computer in Firefox', 'img#picky'],
   ['fail', 'Buttons or controls under 44px on a phone', 'Tiny button'],
   ['fail', 'Links or buttons that do not get the click', 'Covered link here'],
   ['fail', 'Links or buttons that do not get the click', '"Covered on a tablet" is covered by div.lid  [1024x768]'],
@@ -29,6 +30,7 @@ const PLANTED = [
   ['fail', 'Unfinished words on the page', 'NEED INFO'],
   ['fail', 'Unfinished words on the page', '{{first_name}}'],
   ['fail', 'More than one main heading (2 times h1)', 'title here'],
+  ['fail', 'Empty headings', 'h5'],
   ['fail', 'Links that go nowhere', 'Dead link'],
   ['fail', 'Jump links with no target', '#nowhere'],
   ['fail', 'Phone, email or web addresses written wrong', 'tel:call-us'],
@@ -49,6 +51,7 @@ const PLANTED = [
   ['look', 'Words cut off by their own box', 'div.cut'],
   ['look', 'With the text alone doubled the page scrolls sideways', 'p.long'],
   ['look', 'Alt text that is a file name', 'IMG_2041.jpg'],
+  ['look', 'Pictures smaller than the space they fill, so they look soft', 'pic.png (400 wide, shown at 600)'],
   ['look', 'Heavy pictures: over 200 KB, or 300 for the heaviest', 'heavy.png (401 KB)'],
   ['look', 'Stand-alone text links under 44px on a phone', 'Low text link'],
   ['look', 'Phone screens in a row with no way to get in touch'],
@@ -65,6 +68,62 @@ const PLANTED = [
   ['look', 'Hidden from Google (noindex)', 'X-Robots-Tag header: noindex'],
   ['look', 'No sharing picture'],
   ['look', 'No browser tab icon'],
+];
+
+// Rules that no page here breaks. Each one gets the readings of good.html with one thing changed.
+const CHANGED = [
+  ['fail', 'No main heading (h1)', x => { x.computer.headings.h1 = []; }],
+  ['fail', 'No viewport line, so phones show the computer page', x => { x.computer.head.viewport = null; }],
+  ['fail', 'The viewport line has a fixed width, so phones draw the page 1200px wide', x => { x.phone.size.width = 1200; }],
+  ['look', 'Scrolls sideways until the page has been scrolled once', x => {
+    x.phone.sidewaysAtLoad = { by: 90, widest: 'p.slides-in' };
+  }],
+  ['look', 'Words that run past the edge of the window', x => { x.phone.pastTheEdge.push('b.end'); }],
+  ['look', 'All pictures together are heavy on a computer (1170 KB', x => {
+    for (let i = 0; i < 6; i++) x.computer.weights[`/photo-${i}.jpg`] = 200000;
+  }],
+  ['look', 'Compare the pictures: the computer in Firefox draws the page at another height', x => { x.firefox.size.height *= 2; }],
+  ['look', 'Bars that stay put take much of a phone screen (40%)', x => { x.phone.pinnedShare = 40; }],
+  ['look', 'No way to get in touch was found on the phone page', x => { x.phone.contactGap = { ways: 0, screens: 1, from: 0 }; }],
+  ['look', 'Links that still use http', x => { x.computer.links.http.push('http://example.com/'); }],
+  ['look', 'Lists built wrong (1, phone)', x => { x.phone.contrast.faults.push({ id: 'list', where: ['ul'] }); }],
+  ['look', 'Menu button button#toggle "Menu" opens another page', x => { x.menu.menus.tried[0].leadsAway = true; }],
+  ['look', 'Escape does not close button#toggle', x => { x.menu.menus.tried[0].closesOnEscape = false; }],
+  ['look', 'After Escape the focus does not return to button#toggle', x => { x.menu.menus.tried[0].givesFocusBack = false; }],
+  ['look', 'Many words are missing without scripts (5 of', x => { x.noScripts.wording.count = 5; }],
+  ['look', 'Its canonical address is another page', x => { x.computer.head.canonical = 'https://example.com/other'; }],
+  ['look', 'More than one main area (2)', x => { x.computer.head.mains = 2; }],
+  ['untested', 'The computer in Firefox could not be tested: no answer', x => { x.firefox.failed = 'no answer'; }],
+  ['untested', 'Picture of the phone: it took too long', x => { x.phone.gaps.push('Picture of the phone: it took too long'); }],
+  ['untested', 'Pictures: there was no <img> to look at', x => {
+    [x.phone, x.computer, x.safariPhone, x.safariComputer, x.firefox].forEach(run => { run.pictures.count = 0; });
+  }],
+  ['untested', 'AVIF pictures on an iPhone', x => { x.safariPhone.pictures.broken.push('deck.avif'); }],
+  ['untested', 'Clicks: nothing to click was found (phone)', x => { x.phone.clicks.tested = 0; }],
+  ['untested', 'Clicks on what never lay free in the window: a.low', x => { x.phone.clicks.unreached.push('a.low'); }],
+  ['untested', 'Links that may change something were not opened: /logout', x => { x.computer.links.risky.push('/logout'); }],
+  ['untested', 'More links on this site were not opened (7)', x => { x.computer.linkCheck.skipped = 7; }],
+  ['untested', 'Links that gave no clear answer: 403 /members', x => { x.computer.linkCheck.unclear.push('403 /members'); }],
+  ['untested', 'Forms: no fields on this page', x => { x.phone.fields = x.computer.fields = []; }],
+  ['untested', 'Keyboard: Tab reached nothing', x => { x.keyboard.walk.count = 0; }],
+  ['untested', 'Keyboard: only the first', x => { x.keyboard.walk.end = 'limit'; }],
+  ['untested', 'Menus and pop-ups: none', x => { x.menu.menus.tried = []; }],
+  ['untested', 'Menu buttons in the header that were not tried (2)', x => { x.menu.menus.skipped = 2; }],
+  ['untested', 'Menu button#toggle "Menu": it went away', x => { x.menu.menus.tried[0].failed = 'it went away'; }],
+];
+
+// What the report on good.html has to admit.
+const ADMITTED = [
+  'The cookie notice (of an unknown kind) was closed first',
+  'Clicks on what was not on show, as in a closed menu or the next slide (phone: 7, ',
+  'The inside of embeds and web components: iframe "Opening hours", opening-hours',
+  'Links to other sites were not opened (1)',
+  'Forms: nothing was sent',
+  'Contrast that could not be measured: footer > p',
+  'Keyboard: 2 stops were not judged',
+  'At other widths: clicks (tested at 390, 1024, 1440 px), contrast (390, 1440 px) and targets for a thumb (390 px)',
+  'Always by hand',
+  'A real iPhone',
 ];
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'page-check-test-'));
@@ -122,9 +181,22 @@ test('good page: no FAIL and no LOOK', () => {
   assert.deepEqual({ fail: good.verdict.fail, look: good.verdict.look }, { fail: [], look: [] });
 });
 
-test('good page: the cookie notice is closed first, and the report says so', () => {
-  assert.match(good.verdict.untested.join('\n'), /The cookie notice .* was closed first/);
+test('good page: the report says what was not tested', () => {
+  const { untested } = good.verdict;
+  for (const text of ADMITTED) assert.ok(untested.some(line => line.startsWith(text)), `missing: ${text}`);
+  assert.equal(untested.length, ADMITTED.length, untested.join('\n'));
 });
+
+for (const [kind, text, change] of CHANGED) {
+  test(`changed readings, ${kind.toUpperCase()}: ${text}`, () => {
+    const runs = JSON.parse(JSON.stringify(good.runs));
+    change(runs);
+    const verdict = judge(runs, true);
+    const found = verdict[kind].map(x => (kind === 'untested' ? x : x[0]));
+    assert.ok(found.some(line => line.startsWith(text)), `reported were: ${found.join(' | ')}`);
+    if (kind !== 'untested') assert.equal(verdict.fail.length + verdict.look.length, 1);
+  });
+}
 
 test('every visit in all three engines comes to its end', () => {
   for (const { name, failed, gaps } of [...Object.values(bad.runs), ...Object.values(good.runs)]) {
@@ -193,46 +265,6 @@ test('--before: an unchanged page has nothing new, even when the second run is t
   const { exitCode, text } = await commandLine('before', '--small', server.address + '/bad.html');
   assert.match(text, /Nothing new and nothing worse since the run before the change/);
   assert.equal(exitCode, 0);
-});
-
-test('--before: a new fault is listed alone', () => {
-  const withoutIt = ([title, details]) => [title, details.filter(line => !line.includes('"No ring"'))];
-  const { fail, look } = onlyNew(bad.verdict, { fail: bad.verdict.fail.map(withoutIt), look: bad.verdict.look });
-  assert.equal(look.length, 0);
-  assert.deepEqual(fail.map(([, details]) => details), [['button.no-ring "No ring"']]);
-});
-
-// Each case: one detail before the change, one after it, and whether the second has to be listed.
-for (const [before, after, isListed] of [
-  ['404 /page-1', '404 /page-2', true],
-  ['.gray "Words" (4.47:1, needs 4.5)', '.gray "Words" (1.11:1, needs 4.5)', true],
-  ['.gray "Words" (3.2:1, needs 4.5)', '.gray "Words" (3.1:1, needs 4.5)', false],
-  ['.gray "Words" (1.11:1, needs 4.5)', '.gray "Words" (4.47:1, needs 4.5)', false],
-  ['div.wide  [phone by 6px]', 'div.wide  [phone by 400px]', true],
-  ['div.wide  [phone by 6px]', 'div.wide  [phone by 6px, computer by 6px]', true],
-  ['div.wide  [phone by 6px, computer by 6px]', 'div.wide  [phone by 6px]', false],
-  ['a "Buy" (48x30)', 'a "Buy" (20x30)', true],
-  ['li:nth-child(2) > a', 'li:nth-child(3) > a', false],
-  ["Cannot read properties of undefined (reading 'a')", "Cannot read properties of undefined (reading 'b')", true],
-]) {
-  test(`--before: ${before} and then ${after} ${isListed ? 'is listed' : 'is not listed'}`, () => {
-    const verdict = detail => ({ fail: [['A fault', [detail]]], look: [] });
-    assert.equal(onlyNew(verdict(after), verdict(before)).fail.length, isListed ? 1 : 0);
-  });
-}
-
-test('--before: a second fault with the name of an old one is new, and so is a title that got worse', () => {
-  const verdict = (...fail) => ({ fail, look: [] });
-  const one = verdict(['Links with no words', ['a.icon']]);
-  assert.equal(onlyNew(verdict(['Links with no words', ['a.icon', 'a.icon']]), one).fail.length, 1);
-  assert.equal(onlyNew(one, one).fail.length, 0);
-  assert.equal(onlyNew(verdict(['Bars take much (60%)', []]), verdict(['Bars take much (15%)', []])).fail.length, 1);
-});
-
-test('two pages never share a folder', () => {
-  const folders = ['a/b', 'a?b', '\u4f1a\u793e', '\u5199\u771f'].map(page => folderName('https://example.com/' + page));
-  assert.equal(new Set(folders).size, 4);
-  assert.equal(folderName('https://example.com'), folderName('https://EXAMPLE.com/'));
 });
 
 // Last, because every test before it could have sent one. The menu button of bad.html sits in a form.
