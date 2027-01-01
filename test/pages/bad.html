@@ -12,7 +12,10 @@
   header { padding: 10px; }
   main { padding: 20px; }
   a:focus, button:focus, input:focus { outline: none; }
-  .wide { width: 1500px; background: #eee; }
+  .wide, .almost, .zoomed { background: #eee; }
+  @media (min-width: 900px) { .wide { width: 1500px; } }
+  .almost { min-width: 310px; }
+  @media (min-width: 700px) and (max-width: 760px) { .zoomed { width: 900px; } }
   .faint { color: #b8b8b8; background: #fff; }
   .tiny { display: inline-block; padding: 2px 6px; background: #17324d; color: #fff; font-size: 12px; line-height: 14px; }
   .cut { width: 180px; height: 24px; overflow: hidden; }
@@ -20,7 +23,7 @@
   .under a { display: inline-flex; align-items: center; min-height: 48px; }
   .lid { position: absolute; inset: 0; z-index: 5; }
   .squashed { width: 300px; height: 300px; }
-  .lone { width: 330px; font: 34px/1.2 monospace; }
+  .lone { max-width: 330px; font: 34px/1.2 monospace; }
   .over { padding: 30px; background: url(/pic.svg) center/cover; }
   .over p { color: #9bb; font-size: 18px; }
   .wait { opacity: 0; transition: opacity .5s; }
@@ -36,7 +39,9 @@
   <h1>First title here</h1>
   <h1>Second title here</h1>
   <h4>Skipped a level</h4>
-  <div class="wide">This strip is wider than any phone or laptop window.</div>
+  <div class="wide">This strip is wider than a laptop window.</div>
+  <div class="almost">This one is a few pixels wider than the smallest phone.</div>
+  <div class="zoomed">This one is too wide at 200% zoom only.</div>
   <p class="faint">This gray text is too faint to read in daylight.</p>
   <p><a class="tiny" href="/other.html">Tiny button</a></p>
   <div class="cut">These words are cut off by a box that is far too small for them all.</div>

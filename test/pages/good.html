@@ -1,6 +1,8 @@
 <!doctype html>
-<!-- Nothing on this page may be reported. Three parts are here to fool a hasty check: the body has class names of a cookie
-     notice, a chat button lies over the page, and one link is higher than the window. -->
+<!-- Nothing on this page may be reported. Some of it is here to fool a hasty check:
+     - the body has class names of a cookie notice, and a chat button lies over the page
+     - a circle sticks out of the window on computers, where the body hides it
+     - one link is higher than the window -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -11,7 +13,7 @@
 <link rel="icon" href="data:,">
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; font: 17px/1.6 Georgia, serif; color: #222; background: #fff; }
+  body { margin: 0; overflow-x: hidden; font: 17px/1.6 Georgia, serif; color: #222; background: #fff; }
   :focus-visible { outline: 3px solid #c2410c; outline-offset: 3px; }
   header, footer { background: #17324d; color: #fff; padding: 16px 24px; }
   footer { padding-bottom: 96px; } /* room for the chat button at the end of the page */
@@ -25,6 +27,8 @@
   button { min-height: 48px; min-width: 48px; padding: 0 20px; font-size: 17px; }
   .button { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 8px; background: #17324d; color: #fff; text-decoration: none; }
   .tall { display: flex; align-items: center; min-height: 110vh; }
+  .circle { display: none; position: absolute; top: 200px; right: -60px; width: 120px; height: 120px; border-radius: 50%; background: #e7ecef; }
+  @media (min-width: 1300px) { .circle { display: block; } }
   .cookie-banner { position: fixed; inset: auto 0 0; height: 300px; padding: 20px; border-top: 2px solid #222; background: #fff; }
   .chat { position: fixed; right: 12px; bottom: 12px; width: 56px; height: 56px; padding: 0; border-radius: 50%; background: #17324d; color: #fff; }
 </style>
@@ -35,6 +39,7 @@
   <button id="toggle" aria-expanded="false" aria-controls="menu">Menu</button>
   <nav id="menu" aria-label="Main" hidden><a href="/good.html#work">Our work</a><a href="/other.html">Other page</a></nav>
 </header>
+<div class="circle"></div>
 <main>
   <h1>Decks built to last</h1>
   <p>We build decks in and around Springfield.</p>

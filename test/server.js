@@ -1,5 +1,4 @@
-// Serves the pages in test/pages and keeps a list of the forms that arrive. Under /phones-only/ it hangs up on
-// computers, the way a connection breaks.
+// Serves the pages in test/pages and keeps a list of the forms that arrive. A test can add answers of its own.
 // It also runs by itself, to try page-check on a page full of faults:
 //
 //   node test/server.js
@@ -11,25 +10,30 @@ const path = require('path');
 const PAGES = path.join(__dirname, 'pages');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
 
+function sendFile(name, response, status = 200, headers = {}) {
+  const file = path.join(PAGES, path.basename(name));
+  const exists = path.extname(file) in TYPES && fs.existsSync(file);
+  const type = exists ? TYPES[path.extname(file)] : 'text/plain';
+  response.writeHead(exists ? status : 404, { 'content-type': type, ...headers });
+  response.end(exists ? fs.readFileSync(file) : 'There is no such page.');
+}
+
 async function serve(port) {
   const forms = [];
+  const answers = {};
   const server = http.createServer((request, response) => {
     if (request.method === 'POST') forms.push(request.url);
-    if (request.url.startsWith('/phones-only/') && !/Mobile/.test(request.headers['user-agent'])) {
-      request.socket.destroy();
-      return;
-    }
-    const file = path.join(PAGES, path.basename(request.url));
-    const exists = path.extname(file) in TYPES && fs.existsSync(file);
-    response.writeHead(exists ? 200 : 404, { 'content-type': exists ? TYPES[path.extname(file)] : 'text/plain' });
-    response.end(exists ? fs.readFileSync(file) : 'There is no such page.');
+    const { pathname } = new URL(request.url, 'http://localhost');
+    const answer = answers[pathname];
+    if (answer) answer(request, response);
+    else sendFile(pathname, response);
   });
   await new Promise(done => server.listen(port, '127.0.0.1', done));
-  return { address: `http://127.0.0.1:${server.address().port}`, forms, close: () => server.close() };
+  return { address: `http://127.0.0.1:${server.address().port}`, forms, answers, close: () => server.close() };
 }
 
 if (require.main === module) {
   serve(4173).then(({ address }) => console.log(`${address}/good.html and ${address}/bad.html`));
 }
 
-module.exports = { serve };
+module.exports = { serve, sendFile };

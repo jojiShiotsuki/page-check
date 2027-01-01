@@ -1,0 +1,88 @@
+// Single readings on a few lines of HTML: correct pages that a hasty check would report, and faults it would miss.
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const { PHONE, COMPUTER, ask, visit } = require('../lib/visit');
+const { serve } = require('./server');
+
+let server, browser;
+
+before(async () => {
+  server = await serve(0);
+  browser = await chromium.launch();
+});
+
+after(async () => {
+  await browser.close();
+  server.close();
+});
+
+// Opens a page with this body and returns what the work with it gives.
+async function onPage(body, window, work) {
+  server.answers['/part.html'] = (request, response) => {
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    response.end(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">${body}`);
+  };
+  const run = await visit('part', browser, server.address + '/part.html', window, async (page, x) => {
+    x.result = await work(page);
+  });
+  assert.equal(run.failed, undefined);
+  return run.result;
+}
+
+// What one function of lib/in-page says about a page with this body.
+const reading = (name, body, window = COMPUTER) => onPage(body, window, page => ask(page, name));
+
+async function swipe(page, from, to) {
+  const session = await page.context().newCDPSession(page);
+  const touch = (type, ...touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await touch('touchStart', { x: from, y: 300 });
+  for (let i = 1; i <= 10; i++) await touch('touchMove', { x: from + (to - from) * i / 10, y: 300 });
+  await touch('touchEnd');
+}
+
+// Tries to move the page to both sides, with the wheel or with a finger, and says whether it moved.
+async function movesByHand(page, isPhone) {
+  const place = () => page.evaluate(() => visualViewport.pageLeft);
+  const start = await place();
+  await page.mouse.move(200, 300);
+  for (const distance of [150, -150]) {
+    await (isPhone ? swipe(page, 200 + distance, 200 - distance) : page.mouse.wheel(distance, 0));
+    await page.waitForTimeout(300);
+    if (await place() !== start) return true;
+  }
+  return false;
+}
+
+const WIDE = '<div class="wide" style="width: 1800px; height: 30px"></div>';
+
+for (const [what, body] of [
+  ['that is too wide', WIDE],
+  ['from right to left that is too wide', `<body dir="rtl">${WIDE}`],
+  ['that hides it on <html>', `<style>html { overflow-x: hidden }</style>${WIDE}`],
+  ['that hides it on <body>', `<style>body { overflow-x: hidden }</style>${WIDE}`],
+  ['that hides it on both', `<style>html, body { overflow-x: hidden }</style>${WIDE}`],
+  ['that fits', '<p>Words</p>'],
+]) {
+  test(`sideways agrees with a wheel and with a finger on a page ${what}`, async () => {
+    for (const window of [COMPUTER, PHONE]) {
+      const [{ by }, moves] = await onPage(body, window, async page => [
+        await ask(page, 'sideways'), await movesByHand(page, window === PHONE),
+      ]);
+      assert.equal(by > 0, moves, `${window === PHONE ? 'finger' : 'wheel'}: ${by}px were read`);
+    }
+  });
+}
+
+test('sideways names what sticks out, also when it is a long word in a paragraph', async () => {
+  const body = '<p class="address">https://example.com/an/address/without/any/space/that/does/not/fit/on/a/phone</p>';
+  assert.match((await reading('sideways', body, PHONE)).widest, /^p\.address "https/);
+  assert.equal((await reading('sideways', `<body dir="rtl">${WIDE}`)).widest, 'div.wide');
+});
+
+test('pastTheEdge finds words that the window itself cuts off', async () => {
+  const body = '<style>body { overflow-x: hidden }</style><p style="width: 2000px">One line. <b class="end">The end of it</b></p>';
+  const cut = `${body.replace('One line.', '<span style="display: inline-block; width: 1400px">One line.</span>')}`;
+  assert.deepEqual(await reading('pastTheEdge', body), []);
+  assert.deepEqual(await reading('pastTheEdge', cut), ['b.end "The end of it"']);
+});

@@ -7,15 +7,15 @@ const os = require('os');
 const path = require('path');
 const { check } = require('../lib/check');
 const { onlyNew } = require('../lib/before');
-const { serve } = require('./server');
+const { serve, sendFile } = require('./server');
 
 // What the verdict on bad.html has to hold: FAIL or LOOK, the title, and a piece of its details.
 const PLANTED = [
   ['fail', 'Script errors on the page', 'planted script error'],
   ['fail', 'Files of this site that do not load', 'missing.jpg'],
   ['fail', 'The page scrolls sideways', 'div.wide'],
-  ['fail', 'The page scrolls sideways', 'zooms out to fit it'],
-  ['fail', 'At 200% zoom the page scrolls sideways', 'div.wide'],
+  ['fail', 'The page scrolls sideways', '[320x568 by 10px]'],
+  ['fail', 'At 200% zoom the page scrolls sideways', 'div.zoomed'],
   ['fail', 'Pictures that do not show', 'missing.jpg'],
   ['fail', 'Pictures with no alt text at all', 'pic.svg'],
   ['fail', 'Pictures stretched or squashed', 'pic.png'],
@@ -110,7 +110,12 @@ test('exit code: 1 with a FAIL, 0 without one, 2 when the page or a part of it c
   const exitCode = async page => (await commandLine('codes', '--small', page)).exitCode;
   assert.equal(await exitCode(server.address + '/bad.html'), 1);
   assert.equal(await exitCode(server.address + '/good.html'), 0);
-  assert.equal(await exitCode(server.address + '/phones-only/good.html'), 2);
+  // Hangs up on computers, the way a connection breaks.
+  server.answers['/phones-only.html'] = (request, response) => {
+    if (/Mobile/.test(request.headers['user-agent'])) sendFile('good.html', response);
+    else request.socket.destroy();
+  };
+  assert.equal(await exitCode(server.address + '/phones-only.html'), 2);
   assert.equal(await exitCode('http://127.0.0.1:1'), 2);
 });
 
