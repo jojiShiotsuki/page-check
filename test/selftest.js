@@ -6,7 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { check } = require('../lib/check');
-const { onlyNew } = require('../lib/before');
+const { folderName, onlyNew } = require('../lib/before');
 const { serve, sendFile } = require('./server');
 
 // What the verdict on bad.html has to hold: FAIL or LOOK, the title, and a piece of its details.
@@ -183,7 +183,7 @@ test('a page that sends the visitor on is not taken for a pass, also when a scri
 test('--before: an unchanged page has nothing new, even when the second run is the small one', async () => {
   await commandLine('before', '--before', server.address + '/bad.html');
   const { exitCode, text } = await commandLine('before', '--small', server.address + '/bad.html');
-  assert.match(text, /Nothing new since the run before the change/);
+  assert.match(text, /Nothing new and nothing worse since the run before the change/);
   assert.equal(exitCode, 0);
 });
 
@@ -194,9 +194,37 @@ test('--before: a new fault is listed alone', () => {
   assert.deepEqual(fail.map(([, details]) => details), [['button.no-ring "No ring"']]);
 });
 
-test('--before: two addresses that differ by a number are two faults', () => {
-  const broken = (...pages) => ({ fail: [['Links that fail', pages.map(page => `404 /${page}`)]], look: [] });
-  assert.deepEqual(onlyNew(broken('page-1', 'page-2'), broken('page-1')).fail, broken('page-2').fail);
+// Each case: one detail before the change, one after it, and whether the second has to be listed.
+for (const [before, after, isListed] of [
+  ['404 /page-1', '404 /page-2', true],
+  ['.gray "Words" (4.47:1, needs 4.5)', '.gray "Words" (1.11:1, needs 4.5)', true],
+  ['.gray "Words" (3.2:1, needs 4.5)', '.gray "Words" (3.1:1, needs 4.5)', false],
+  ['.gray "Words" (1.11:1, needs 4.5)', '.gray "Words" (4.47:1, needs 4.5)', false],
+  ['div.wide  [phone by 6px]', 'div.wide  [phone by 400px]', true],
+  ['div.wide  [phone by 6px]', 'div.wide  [phone by 6px, computer by 6px]', true],
+  ['div.wide  [phone by 6px, computer by 6px]', 'div.wide  [phone by 6px]', false],
+  ['a "Buy" (48x30)', 'a "Buy" (20x30)', true],
+  ['li:nth-child(2) > a', 'li:nth-child(3) > a', false],
+  ["Cannot read properties of undefined (reading 'a')", "Cannot read properties of undefined (reading 'b')", true],
+]) {
+  test(`--before: ${before} and then ${after} ${isListed ? 'is listed' : 'is not listed'}`, () => {
+    const verdict = detail => ({ fail: [['A fault', [detail]]], look: [] });
+    assert.equal(onlyNew(verdict(after), verdict(before)).fail.length, isListed ? 1 : 0);
+  });
+}
+
+test('--before: a second fault with the name of an old one is new, and so is a title that got worse', () => {
+  const verdict = (...fail) => ({ fail, look: [] });
+  const one = verdict(['Links with no words', ['a.icon']]);
+  assert.equal(onlyNew(verdict(['Links with no words', ['a.icon', 'a.icon']]), one).fail.length, 1);
+  assert.equal(onlyNew(one, one).fail.length, 0);
+  assert.equal(onlyNew(verdict(['Bars take much (60%)', []]), verdict(['Bars take much (15%)', []])).fail.length, 1);
+});
+
+test('two pages never share a folder', () => {
+  const folders = ['a/b', 'a?b', '\u4f1a\u793e', '\u5199\u771f'].map(page => folderName('https://example.com/' + page));
+  assert.equal(new Set(folders).size, 4);
+  assert.equal(folderName('https://example.com'), folderName('https://EXAMPLE.com/'));
 });
 
 // Last, because every test before it could have sent one. The menu button of bad.html sits in a form.

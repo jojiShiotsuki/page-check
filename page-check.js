@@ -1,21 +1,21 @@
 // Opens web pages the way visitors do and says what is broken, what needs a look and what was not tested.
 // This file is the command line. To see how a check is made, start at lib/check.js.
-const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { parseArgs } = require('util');
 const { check } = require('./lib/check');
-const { remember, recall, onlyNew } = require('./lib/before');
+const { folderName, remember, recall, onlyNew } = require('./lib/before');
 const { report } = require('./lib/report');
 
 const USAGE = `
   node page-check.js https://example.com            the whole check; more than one address is fine
   node page-check.js --small https://example.com    the quick one, after a small change
-  node page-check.js --before https://example.com   before a change: for three days, later runs list only what is new
+  node page-check.js --before https://example.com   before a change: for three days, later runs list what is new or worse
   node page-check.js --out folder https://...       where the pictures go; without it, the temp folder of the system
 
-  Exit code: 0 without a FAIL, 1 with one, 2 when a page or a part of it could not be tested.`;
+  Exit code: 0 without a FAIL, 1 with one, 2 when a page or a part of it could not be tested. The run with --before ends
+  with 0 when it could keep the state. In the runs after it only a FAIL that is new or worse counts.`;
 
 function readArguments() {
   const { values, positionals } = parseArgs({
@@ -30,13 +30,6 @@ function readArguments() {
   const odd = positionals.find(address => !/^https?:\/\//.test(address));
   if (odd) throw new Error(`An address starts with http:// or https://. This one does not: ${odd}`);
   return { ...values, addresses: positionals };
-}
-
-// Long addresses are cut for the file system, and the hash keeps two of them apart.
-function folderName(address) {
-  const name = address.replace(/^https?:\/\//, '').replace(/[^\w.-]+/g, '_');
-  const hash = crypto.createHash('sha1').update(address).digest('hex').slice(0, 8);
-  return name.length > 80 ? `${name.slice(0, 71)}-${hash}` : name;
 }
 
 // Checks one page, prints the report and returns the exit code for it.
@@ -76,13 +69,15 @@ async function main() {
 
   // A deploy script must not hang on a page that never finishes.
   const seconds = 60 + 120 * options.addresses.length;
+  let current;
   setTimeout(() => {
-    console.error(`Stopped after ${seconds} seconds without finishing: this is not a pass.`);
+    console.error(`Stopped after ${seconds} seconds, and ${current} was not finished: this is not a pass.`);
     process.exit(2);
   }, seconds * 1000);
 
   let worst = 0;
   for (const address of options.addresses) {
+    current = address;
     try {
       worst = Math.max(worst, await checkPage(address, options));
     } catch (error) {
