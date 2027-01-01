@@ -144,6 +144,20 @@ test('links follows a <base> tag, and keeps apart what is not opened', async () 
   ]);
 });
 
+test('fields finds a label that only a screen reader gets, and the keyboard a field asks for', async () => {
+  const body = `<label for="phone" style="position: absolute; width: 1px; height: 1px; overflow: hidden">Phone</label>
+    <input id="phone" inputmode="tel">`;
+  const [field] = await reading('fields', body);
+  assert.deepEqual([field.hasLabel, field.hasHiddenLabel, field.keyboard], [false, true, 'tel']);
+});
+
+test('smallTargets tells a button from a plain text link', async () => {
+  const body = '<p><a href="/">About us</a></p><p><a href="/" style="background: #17324d; padding: 2px 6px">Buy</a></p>';
+  const { buttons, links } = await reading('smallTargets', body, PHONE);
+  assert.match(links.join(), /^a "About us"/);
+  assert.match(buttons.join(), /^a "Buy"/);
+});
+
 test('contactGap does not take facebook.com for a place to book', async () => {
   const link = address => `<p><a href="${address}">Our page</a></p>`;
   assert.equal((await reading('contactGap', link('https://www.facebook.com/page'), PHONE)).ways, 0);

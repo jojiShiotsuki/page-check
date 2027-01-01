@@ -25,7 +25,7 @@ const PLANTED = [
   ['fail', 'Unfinished words on the page', 'lorem ipsum'],
   ['fail', 'Unfinished words on the page', 'NEED INFO'],
   ['fail', 'Unfinished words on the page', '{{first_name}}'],
-  ['fail', 'More than one main heading (2 times h1)', 'Second title here'],
+  ['fail', 'More than one main heading (2 times h1)', 'title here'],
   ['fail', 'Links that go nowhere', 'Dead link'],
   ['fail', 'Jump links with no target', '#nowhere'],
   ['fail', 'Phone, email or web addresses written wrong', 'tel:call-us'],
@@ -34,8 +34,8 @@ const PLANTED = [
   ['fail', 'Fields with text under 16px, so an iPhone zooms in', 'phone'],
   ['fail', 'Words too faint against what is behind them', '1.98:1, needs 4.5'],
   ['fail', 'Links with no words', 'other.html'],
-  ['fail', 'Keyboard stops that show no focus ring', 'Dead link'],
-  ['fail', 'Keyboard stops that show no focus ring', 'button.pulse'],
+  ['fail', 'Keyboard stops that show no focus ring', 'button.no-ring "No ring"'],
+  ['fail', 'Keyboard stops that show no focus ring', 'button.no-ring.pulse'],
   ['fail', 'Tab gets stuck on button#trap'],
   ['fail', 'Menu button button#toggle "Menu" does not open'],
   ['fail', 'Menu button#more "More" does not close'],
@@ -46,11 +46,14 @@ const PLANTED = [
   ['look', 'Words cut off by their own box', 'div.cut'],
   ['look', 'With the text alone doubled the page scrolls sideways', 'div.wide'],
   ['look', 'Alt text that is a file name', 'IMG_2041.jpg'],
+  ['look', 'Stand-alone text links under 44px on a phone', 'Low text link'],
+  ['look', 'Phone screens in a row with no way to get in touch'],
   ['look', 'Heading levels that skip a step', 'h1 to h4'],
   ['look', 'Headings with one word alone on the last line', 'ends on "weather"'],
   ['look', 'Fields that open the wrong phone keyboard', 'phone'],
+  ['look', 'Fields whose label only a screen reader gets', 'input#search'],
   ['look', 'Words over a picture or a fade that may be hard to read', 'Pale words over a picture'],
-  ['look', 'Keyboard stops you cannot see', 'a'],
+  ['look', 'Keyboard stops you cannot see', 'button.buy'],
   ['look', 'Texts that only show under a mouse, or never', 'button.buy "Only under a mouse"'],
   ['look', 'No search description'],
   ['look', 'Hidden from Google (noindex)'],
@@ -90,6 +93,18 @@ for (const [kind, title, detail] of PLANTED) {
     assert.ok(!detail || details.some(line => line.includes(detail)), `reported without it: ${details.join(' | ')}`);
   });
 }
+
+test('bad page: nothing is reported that was not planted', () => {
+  for (const kind of ['fail', 'look']) {
+    for (const [title, details] of bad.verdict[kind]) {
+      const planted = PLANTED.filter(([k, name]) => k === kind && title.startsWith(name));
+      assert.ok(planted.length, `${kind}: ${title}`);
+      for (const line of details) {
+        assert.ok(planted.some(([, , detail]) => line.includes(detail)), `${kind}: ${title}: ${line}`);
+      }
+    }
+  }
+});
 
 test('good page: no FAIL and no LOOK', () => {
   assert.deepEqual({ fail: good.verdict.fail, look: good.verdict.look }, { fail: [], look: [] });
@@ -146,13 +161,10 @@ test('--before: an unchanged page has nothing new, even when the second run is t
 });
 
 test('--before: a new fault is listed alone', () => {
-  const isNew = ([title]) => title.startsWith('Buttons or controls under 44px');
-  const withoutIt = ([title, details]) => [title, details.filter(line => !line.includes('Tiny button'))];
-  const old = { fail: bad.verdict.fail.map(x => (isNew(x) ? withoutIt(x) : x)), look: bad.verdict.look };
-  const { fail, look } = onlyNew(bad.verdict, old);
+  const withoutIt = ([title, details]) => [title, details.filter(line => !line.includes('"No ring"'))];
+  const { fail, look } = onlyNew(bad.verdict, { fail: bad.verdict.fail.map(withoutIt), look: bad.verdict.look });
   assert.equal(look.length, 0);
-  assert.deepEqual(fail.map(([, details]) => details.length), [1]);
-  assert.match(fail[0][1][0], /Tiny button/);
+  assert.deepEqual(fail.map(([, details]) => details), [['button.no-ring "No ring"']]);
 });
 
 test('--before: two addresses that differ by a number are two faults', () => {
